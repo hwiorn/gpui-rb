@@ -1,0 +1,13 @@
+.omnia/
+/.nexus/
+/docs/specs/*.nexus-seed.yaml
+*.gem
+.bundle/
+/ext/gpui/target/
+.worktrees/
+/native/
+/pkg/
+/check.log
+/handoff/
+/ext/gpui/target
+/test/platform/target

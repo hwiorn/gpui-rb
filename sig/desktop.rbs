@@ -1,0 +1,337 @@
+module GPUI
+  # Available during on_open and window callbacks. All replies run on the UI thread.
+  def self.desktop: () -> Desktop
+
+  # Position and size of the whole window in logical screen pixels.
+  class WindowInfo < Data
+    attr_reader x: Integer
+    attr_reader y: Integer
+    attr_reader width: Integer
+    attr_reader height: Integer
+    attr_reader scale_factor: Float
+    # Index into Desktop#displays; nil when the window is on no known display.
+    attr_reader display: Integer?
+    attr_reader active: bool
+    attr_reader fullscreen: bool
+    attr_reader maximized: bool
+    attr_reader appearance: :light | :dark
+    # Frames per second of the current display, if known.
+    attr_reader refresh_rate: Float?
+    attr_reader tab_bar: bool
+    # Whether a prompt GPUI draws itself is open. Native dialogs do not count.
+    attr_reader prompting: bool
+    # Whether assistive technology is using this window.
+    attr_reader accessible: bool
+    # Borderless fullscreen. macOS only.
+    attr_reader borderless: bool
+    def self.new: (x: Integer, y: Integer, width: Integer, height: Integer, scale_factor: Float, display: Integer?,
+                   active: bool, fullscreen: bool, maximized: bool, appearance: :light | :dark, ?refresh_rate: Float?, ?tab_bar: bool, ?prompting: bool, ?accessible: bool, ?borderless: bool) -> instance
+  end
+
+  class DisplayInfo < Data
+    # Also accepted by WindowFeatures display:. It stays the same after a restart. nil on X11; on Wayland it
+    # names the output, and only layer shell windows open on a chosen display.
+    attr_reader uuid: String?
+    # The value for WindowFeatures display:. It can change when displays are connected.
+    attr_reader index: Integer
+    attr_reader primary: bool
+    attr_reader x: Integer
+    attr_reader y: Integer
+    attr_reader width: Integer
+    attr_reader height: Integer
+    # x, y, width and height without the menu bar, dock or taskbar where reported.
+    attr_reader visible: [Integer, Integer, Integer, Integer]
+    def self.new: (index: Integer, primary: bool, x: Integer, y: Integer, width: Integer, height: Integer,
+                   visible: [Integer, Integer, Integer, Integer], ?uuid: String?) -> instance
+  end
+
+  # :quit arrives before the application ends and cannot stop it. Save with ordinary
+  # Ruby calls there; queued desktop commands may never run. Closing the last window is
+  # not a quit: use on_close_request for that. :reopen is macOS only,
+  # :text_scale is Linux only, and :thermal is macOS only.
+  type system_event = :sleep | :wake | :thermal | :reopen | :quit | :keyboard_layout | :displays | :text_scale | :window_display | :button_layout | :pending_keys
+
+  class InputState < Data
+    attr_reader x: Integer
+    attr_reader y: Integer
+    attr_reader shift: bool
+    attr_reader alt: bool
+    attr_reader control: bool
+    attr_reader platform: bool
+    attr_reader capslock: bool
+    attr_reader keyboard: bool
+    attr_reader hovered: bool
+    attr_reader dragging: bool
+    attr_reader pending_keys: Array[String]
+    def self.new: (x: Integer, y: Integer, shift: bool, alt: bool, control: bool, platform: bool, capslock: bool, keyboard: bool, hovered: bool, dragging: bool, pending_keys: Array[String]) -> InputState
+  end
+
+  type window_button = :minimize | :maximize | :close
+
+  class PlatformInfo < Data
+    attr_reader os: String
+    attr_reader compositor: String?
+    attr_reader auto_hide_scrollbars: bool
+    attr_reader mixed_paths: bool
+    attr_reader text_rendering: :platform_default | :subpixel | :grayscale
+    attr_reader window_controls: Array[:fullscreen | :maximize | :minimize | :window_menu]
+    attr_reader buttons: { left: Array[window_button], right: Array[window_button] }?
+    attr_reader gpu: String?
+    attr_reader gpu_driver: String?
+    attr_reader software_rendering: bool
+    def self.new: (os: String, compositor: String?, auto_hide_scrollbars: bool, mixed_paths: bool, text_rendering: :platform_default | :subpixel | :grayscale, window_controls: Array[:fullscreen | :maximize | :minimize | :window_menu], buttons: { left: Array[window_button], right: Array[window_button] }?, gpu: String?, ?gpu_driver: String?, ?software_rendering: bool) -> PlatformInfo
+  end
+
+  # Logical pixels, except units_per_em. Widths are nil if the font lacks the glyph.
+  class FontMetrics < Data
+    attr_reader family: String
+    attr_reader size: Integer
+    attr_reader ascent: Float
+    attr_reader descent: Float
+    attr_reader cap_height: Float
+    attr_reader x_height: Float
+    attr_reader em_width: Float?
+    attr_reader digit_width: Float?
+    attr_reader units_per_em: Integer
+    def self.new: (family: String, size: Integer, ascent: Float, descent: Float, cap_height: Float, x_height: Float, em_width: Float?, digit_width: Float?, units_per_em: Integer) -> FontMetrics
+  end
+
+  class TextSize < Data
+    attr_reader width: Float
+    attr_reader ascent: Float
+    attr_reader descent: Float
+    def self.new: (width: Float, ascent: Float, descent: Float) -> TextSize
+    def height: () -> Float
+  end
+
+  class Environment < Data
+    attr_reader keyboard_layout: String
+    attr_reader keyboard_name: String
+    # 1.0 except where Linux reports the user's text scale.
+    attr_reader text_scale: Float
+    # The value set with Desktop#reduce_motion=, not the user's system setting.
+    attr_reader reduce_motion: bool
+    def self.new: (keyboard_layout: String, keyboard_name: String, text_scale: Float, reduce_motion: bool) -> instance
+  end
+
+  class SystemStatus < Data
+    type power_mode = :unknown | :low_power | :balanced | :high_power
+    type thermal_state = :nominal | :fair | :serious | :critical
+    attr_reader power_mode: power_mode
+    # macOS only; always :nominal elsewhere.
+    attr_reader thermal_state: thermal_state
+    def self.new: (power_mode: power_mode, thermal_state: thermal_state) -> instance
+                | (power_mode power_mode, thermal_state thermal_state) -> instance
+  end
+
+  # The secret is binary and hidden from inspect.
+  class Credential < Data
+    attr_reader username: String
+    attr_reader secret: String
+    def self.new: (username: String, secret: String) -> instance
+                | (String username, String secret) -> instance
+  end
+
+  class Desktop
+    type level = :info | :warning | :critical
+    # Hides queued requests, which can hold secrets.
+    def inspect: () -> String
+    def copy: (String text, ?metadata: String?) -> void
+    def paste: () { (String?) -> void } -> void
+    # Copy encoded PNG, JPEG, GIF, BMP or WebP bytes, up to 4 MiB.
+    # On Linux only this application can paste the image. Windows converts BMP and
+    # WebP to PNG for other programs.
+    def copy_image: (String | ImageAsset image) -> void
+    # nil without a PNG, JPEG, GIF, BMP or WebP image of at most 4 MiB. When a program
+    # offers text or files together with an image, macOS and Wayland can report only
+    # those. Windows screenshots can arrive as uncompressed bitmaps over the limit.
+    def paste_image: () { (ImageAsset?) -> void } -> void
+    # Paths of copied files, which are not opened or read. Always nil on Linux.
+    def paste_paths: () { (Array[String]?) -> void } -> void
+    # Hold off idle sleep until allow_sleep or until this window closes. A second
+    # call replaces the first. The block receives false when the system refuses, and
+    # is not called for a request replaced or released before the system answered.
+    def prevent_sleep: (String reason) ?{ (bool) -> void } -> void
+    def allow_sleep: () -> void
+    # Make this application the default for a URL scheme. macOS only, and only for an
+    # installed application bundle. The block receives nil or the reason it failed.
+    # Handle the URLs with the window option on_open_urls; do not trust their content.
+    # URLs that arrive while no window handles them wait for the next one that does.
+    def register_url_scheme: (String scheme) { (String?) -> void } -> void
+    def system_status: () { (SystemStatus) -> void } -> void
+    # Keep one secret per URL in the system keychain. The block receives nil or the reason
+    # it failed. Keep the window open until it is called. Use a URL unique to this
+    # application: macOS replaces an existing item for the same server, whoever stored it,
+    # and Linux keeps items of different users apart, so delete the old one first.
+    # At most 64 KiB; Windows accepts much less.
+    def store_credential: (String url, String username, String secret, ?replace: bool) { (String?) -> void } -> void
+    # The first value is nil when nothing is stored; the second is the reason a read failed.
+    def read_credential: (String url) { (Credential?, String?) -> void } -> void
+    # Deleting an absent item is an error on macOS and succeeds on Linux.
+    def delete_credential: (String url) { (String?) -> void } -> void
+    def window_info: () { (WindowInfo) -> void } -> void
+    def displays: () { (Array[DisplayInfo] & Enumerable[DisplayInfo]) -> void } -> void
+    # Quick Look on macOS; ignored elsewhere and while this window is not the active one.
+    # The same file again closes the preview.
+    def preview_file: (String path) -> void
+    # Emoji and symbols on macOS; ignored elsewhere.
+    def show_character_palette: () -> void
+    # Window tabs on macOS; ignored elsewhere. See WindowFeatures tab_group:.
+    def merge_windows: () -> void
+    def move_tab_to_new_window: () -> void
+    def toggle_tab_overview: () -> void
+    def environment: () { (Environment) -> void } -> void
+
+    # Read the pointer position and held modifiers. Coordinates are relative to the window.
+    def input_state: () { (InputState) -> void } -> void
+
+    # Read the compositor, window buttons and text rendering in use.
+    def platform: () { (PlatformInfo) -> void } -> void
+
+    # Load trusted TrueType or OpenType files of up to 128 MiB each for this run of the application.
+    # Files load in the background, all or none. Wait for the block before you style, list or measure with them.
+    # The block receives the families that were not available before, or the reason it failed.
+    # On macOS, load all files of a family in one call before any style names it, and expect only the first face of a collection.
+    # A font without the letter m, such as an icon font, is listed but not used.
+    def load_font: (*String paths) { (Array[String] families, String? error) -> void } -> void
+
+    # List the installed and loaded font families.
+    def font_names: () { (Array[String] & Enumerable[String]) -> void } -> void
+
+    # Read the metrics of a family, or nil if it is not available.
+    def font_metrics: (String family, size: Integer, ?weight: weight, ?italic: bool) { (FontMetrics?) -> void } -> void
+
+    # Measure one line of text without drawing it. The default is the system font, not the window's style.
+    def measure_text: (String text, size: Integer, ?font: String?, ?weight: weight, ?italic: bool) { (TextSize) -> void } -> void
+
+    # Save the native window state: macOS only, nil elsewhere and in full screen.
+    def window_state: () { (String?) -> void } -> void
+
+    # Restore bytes from window_state. Never pass data from another source.
+    def restore_window_state: (String state) -> void
+
+    # Ask for client or server decorations. Linux only.
+    def decorations=: (:client | :server mode) -> void
+
+    # Describe the shadow and corners a window without server decorations draws. Linux only.
+    def client_inset=: (Integer value) -> void
+    def client_corners=: (Integer | [Integer, Integer, Integer, Integer] radii) -> void
+
+    # Reserve screen space for a layer shell window; -1 ignores other reservations. Wayland only.
+    def exclusive_zone=: (Integer value) -> void
+
+    # Read the metadata copied with the current text.
+    def paste_metadata: () { (String?) -> void } -> void
+
+    # Focus the input, button, key-handling surface or focusable scope with this key at the next draw.
+    # A key that names nothing then is forgotten. Rows of lists are not included.
+    def focus: (focus_key key) -> void
+
+    # Leave every control without the focus.
+    def blur: () -> void
+
+    # Send :quit to every window, close them all without asking and return from GPUI.run.
+    def quit: () -> void
+
+    # Show or remove the check mark of every menu item that runs a command. A command
+    # without a menu item is an error.
+    def check_command: (Symbol name, bool checked) -> void
+
+    # Choose how every window of the application smooths text. macOS ignores it.
+    def text_rendering=: (:platform_default | :subpixel | :grayscale mode) -> void
+
+    # Drop the active drag without delivering it.
+    def cancel_drag: () -> void
+
+    # Change the pointer during a drag. Without one, nothing happens.
+    def drag_cursor=: (cursor shape) -> void
+
+    # Move the window with the pointer while a mouse button is held.
+    def start_move: () -> void
+
+    # Limit where the window receives the pointer. Wayland only.
+    def input_region=: (Array[[Integer, Integer, Integer, Integer]]? areas) -> void
+
+    # Read the titles of this window's native tabs, or nil without tabs. macOS only.
+    def tabs: () { (Array[String]?) -> void } -> void
+
+    # Let later windows with the same name share native tabs. nil turns automatic
+    # tabs off for the whole application. macOS only.
+    def tab_group=: (String? name) -> void
+    # Share the current search with other applications. macOS only; nil elsewhere.
+    def search_text=: (String text) -> String
+    def search_text: () { (String?) -> void } -> void
+    # The primary selection. Linux only; nil elsewhere.
+    def copy_selection: (String text) -> void
+    def paste_selection: () { (String?) -> void } -> void
+    # Show native animations in a still state.
+    def reduce_motion=: (bool value) -> bool
+    # When typing hides the pointer.
+    def cursor_hiding=: (:never | :typing | :typing_and_action mode) -> Symbol
+    # Keep every window light or dark; nil follows the system. macOS only.
+    def appearance=: ((:light | :dark)? mode) -> Symbol?
+    # false turns the application into a menu bar utility without a dock icon. macOS only.
+    def dock_icon=: (bool value) -> bool
+    # macOS only; raise NotImplementedError elsewhere.
+    def hide_other_applications: () -> void
+    def show_other_applications: () -> void
+    # Cover the screen without a separate space. macOS only.
+    def toggle_borderless_fullscreen: () -> void
+    # Do what the user chose for a double click on a titlebar. macOS only.
+    def titlebar_double_click: () -> void
+    # macOS only.
+    def titlebar_visible=: (bool value) -> bool
+    def traffic_lights: (Integer x, Integer y) -> void
+    def background=: (:opaque | :transparent | :blurred mode) -> Symbol
+    # Call from a press handler. Linux only and unverified; ignored elsewhere.
+    def start_resize: (:top | :top_right | :right | :bottom_right | :bottom | :bottom_left | :left | :top_left edge) -> void
+    # Position inside the window. Linux only and unverified; ignored elsewhere.
+    def show_window_menu: (Integer x, Integer y) -> void
+    # Choose local paths. The callback receives nil on cancellation.
+    def choose_paths: (?files: bool, ?directories: bool, ?multiple: bool, ?prompt: String?) { (Array[String]?) -> void } -> void
+    def save_path: (directory: String, ?name: String?) { (String?) -> void } -> void
+    # default: and cancel: name the buttons for Return and Escape on macOS, which shows the default first.
+    def prompt: (String message, ?detail: String?, ?buttons: Array[String], ?level: level, ?default: Integer?, ?cancel: Integer?) ?{ (Integer?) -> void } -> void
+    def reveal: (String path) -> void
+    def open_url: (String url) -> void
+    def title=: (String text) -> String
+    # Mark unsaved changes. macOS only; ignored elsewhere.
+    def edited=: (bool value) -> bool
+    # Associate a file with this window; nil clears it. macOS only; ignored elsewhere.
+    def document_path=: (String? path) -> String?
+    # Open a trusted file with the application the operating system chooses.
+    # A missing file or failed launch is only logged, never reported here.
+    def open_path: (String path) -> void
+    # macOS only; ignored elsewhere.
+    def add_recent_document: (String path) -> void
+    # Bounce or flash an inactive application where the platform supports it.
+    def request_attention: () -> void
+    def bell: () -> void
+    def activate: () -> void
+    def maximize: () -> void
+    def minimize: () -> void
+    # Resize this window's content area, in logical pixels (1..65535).
+    def resize: (Integer width, Integer height) -> void
+    # macOS only. Hide the application, then reactivate it after three seconds.
+    def hide_application: () -> void
+    def toggle_fullscreen: () -> void
+    def close: () -> void
+    # Show a transient notice inside this window.
+    def notify: (String message, ?duration: Integer | Float, ?level: level) -> void
+    # Best effort. Requires app_id; nil means the notification body was activated.
+    def system_notification: (String title, tag: String, ?body: String, ?actions: Hash[String, String]) ?{ (String?) -> void } -> void
+    def dismiss_notification: (String tag) -> void
+  end
+
+  class FileDrop < Data
+    attr_reader on_drop: ^(Array[String]) -> void
+    attr_reader on_file_drop_exit: (^() -> void)?
+    attr_reader child: Layout
+  end
+
+  class Builder
+    # Accept external paths without opening, traversing or reading them.
+    # Enumerable keeps Steep 1.10 from destructuring the single array into String?.
+    def file_drop: (on_drop: ^(Array[String] & Enumerable[String]) -> void, ?on_file_drop_exit: (^() -> void)?, ?style: Style?) { (Builder) -> void } -> FileDrop
+  end
+end

@@ -1,0 +1,26 @@
+module GPUI
+  class State[T]
+    # Returns a function that cancels the subscription.
+    def subscribe: () { (T) -> void } -> ^() -> void
+  end
+
+  class Computed[T]
+    def initialize: () { () -> T } -> void
+    def value: () -> T
+  end
+
+  # Memoize a pure calculation until one of its state inputs changes.
+  def self.computed: [T] () { () -> T } -> Computed[T]
+  def self.batch: [T] () { () -> T } -> T
+
+  class Component
+    def render: (Builder ui) -> void
+  end
+
+  class Builder
+    # Cache pure components that depend only on State reads and the current style.
+    def memoized: [T < Component] (T instance) -> T
+
+    def component: [T < Component] (T instance) -> T
+  end
+end

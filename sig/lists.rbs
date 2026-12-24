@@ -1,0 +1,32 @@
+module GPUI
+  class VirtualList < Data
+    attr_reader count: Integer
+    attr_reader width: Integer?
+    attr_reader height: Integer
+    attr_reader row_height: (Integer | :auto)?
+    attr_reader alignment: :top | :bottom
+    attr_reader scroll_to: Integer?
+    attr_reader scroll_revision: Integer
+    attr_reader focus_key: focus_key?
+    attr_reader item_key: (^(Integer) -> focus_key)?
+  end
+
+  class Builder
+    # Variable-height (minimum 8px), 0..100,000 rows. Render one subtree per item.
+    # A record may contain other lists or container queries. Give each stateful list its own handle.
+    # Keep a distinct State per editable record. Input, link and probe callbacks retire on eviction.
+    # Scroll callbacks receive the visible zero-based half-open range as first, limit.
+    # Increment scroll_revision to jump again to the same scroll_to index after manual scrolling.
+    # Set a unique focus_key for repeated lists and a stable item_key for reordered records.
+    # Pass state: instead of count: for native observations and navigation commands.
+    def list: (count: Integer, ?focus_key: focus_key?, ?item_key: (^(Integer) -> focus_key)?, ?height: Integer, ?width: Integer?, ?alignment: :top | :bottom, ?sizing: :auto | :infer, ?scroll_to: Integer?, ?scroll_revision: Integer, ?on_scroll: (^(Integer, Integer) -> void)?) { (Builder, Integer) -> void } -> VirtualList
+            | (state: ListState, ?count: Integer, ?focus_key: focus_key?, ?item_key: (^(Integer) -> focus_key)?, ?height: Integer, ?width: Integer?, ?alignment: :top | :bottom, ?sizing: :auto | :infer, ?scroll_to: Integer?, ?scroll_revision: Integer, ?on_scroll: (^(Integer, Integer) -> void)?) { (Builder, Integer) -> void } -> VirtualList
+  end
+
+  module Testing
+    class Driver
+      # Materialize a single zero-based row, enabling text lookup and button presses until the next frame.
+      def list_item: (Integer index, ?list: Integer) -> self
+    end
+  end
+end

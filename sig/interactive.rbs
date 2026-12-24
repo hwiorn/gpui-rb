@@ -1,0 +1,73 @@
+module GPUI
+  class PointerEvent < Data
+    attr_reader kind: :press | :release | :release_out | :move | :wheel
+    attr_reader x: Float
+    attr_reader y: Float
+    attr_reader delta_x: Float
+    attr_reader delta_y: Float
+    attr_reader button: (:left | :middle | :right | :back | :forward)?
+    attr_reader shift: bool
+    attr_reader alt: bool
+    attr_reader control: bool
+    attr_reader platform: bool
+    # 1 for a click, 2 for a double click and so on; 0 for other events.
+    attr_reader click_count: Integer
+    # Whether this press also activated the window. Reported for the left button on macOS and estimated on
+    # Wayland; always false on Windows and X11.
+    attr_reader first_mouse: bool
+    # Wheel only. A plain mouse wheel, and every device on Linux, always reports :moved.
+    attr_reader stage: (:started | :moved | :ended | :cancelled)?
+  end
+
+  class PressureEvent < Data
+    attr_reader pressure: Float
+    attr_reader stage: Integer
+  end
+
+  type pressure_handler = ^(PressureEvent) -> void
+
+  # Passed to the block of a button or the on_click of a div when it requires an argument.
+  class ClickEvent < Data
+    attr_reader click_count: Integer
+    attr_reader shift: bool
+    attr_reader alt: bool
+    attr_reader control: bool
+    attr_reader platform: bool
+    # Whether Enter or Space caused the click.
+    attr_reader keyboard: bool
+  end
+
+  class KeyEvent < Data
+    # What the key types, such as "!" for a shifted 1, or nil.
+    attr_reader character: String?
+    # The fn key. Most Linux systems never report it.
+    attr_reader function: bool
+    attr_reader kind: :key_down | :key_up
+    attr_reader key: String
+    attr_reader shift: bool
+    attr_reader alt: bool
+    attr_reader control: bool
+    attr_reader platform: bool
+    attr_reader repeat: bool
+  end
+
+  class Interactive < Data
+    attr_reader child: Layout
+  end
+
+  type key_handler = ^(KeyEvent) -> void
+  type focus_key = String | Symbol | Integer
+  type pointer_handler = ^(PointerEvent) -> void
+
+  class Builder
+    # Local pixel position and wheel deltas. Move handlers redraw via tracked state.
+    # on_release_out runs once for a matching press that ends outside; coordinates may be negative.
+    # Key handlers enable Tab focus. Tab navigates; app shortcuts still bubble.
+    # Give custom controls unique stable keys when inserting or reordering them.
+    # capture: true also reports moves and the release outside the surface while a button it took is held.
+    def interactive: (?on_press: pointer_handler?, ?on_release: pointer_handler?, ?on_release_out: pointer_handler?,
+                      ?on_move: pointer_handler?,
+                      ?on_wheel: pointer_handler?, ?on_pressure: pressure_handler?, ?on_key_down: key_handler?, ?on_key_up: key_handler?,
+                      ?focus_key: focus_key?, ?capture: bool, ?style: Style) { (Builder) -> void } -> Interactive
+  end
+end

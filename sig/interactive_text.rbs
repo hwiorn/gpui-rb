@@ -1,0 +1,19 @@
+module GPUI
+  class LinkText
+    # Optional color, hover and tooltip do not make the span clickable.
+    def span: (String content, ?color: String?, ?tooltip: (String | Tooltip)?, ?on_hover: ^(bool) -> void) -> void
+    # Append one clickable, whole-grapheme range. No URL is opened automatically.
+    def link: (String content, ?color: String, ?tooltip: (String | Tooltip)?, ?on_hover: ^(bool) -> void) { () -> void } -> void
+  end
+
+  class InteractiveText < Data
+    attr_reader content: String
+    attr_reader size: Integer
+    attr_reader style: Style
+  end
+
+  class Builder
+    # Use link for clickable ranges, span for hover-only text. One paragraph, at most 256 KiB and 4096 annotated ranges.
+    def interactive_text: (?size: Integer, ?style: Style?) { (LinkText) -> void } -> InteractiveText
+  end
+end

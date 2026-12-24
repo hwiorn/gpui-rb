@@ -1,0 +1,19 @@
+entity GPUI CloseSafely: callback_failed or open_failed or last_window_closed → first_exception_preserved AND no_dispatch_after_failure AND all_windows_removed_and_openings_settled_before_return
+entity GPUI NonBlocking: user_schedules_work → completion_applied_on_main_thread AND canceled_or_closed_targets_never_receive_results
+entity GPUI Editor: multiline_field_receives_navigation → grapheme_safe_selection_and_vertical_movement
+entity GPUI Discoverable: user_edits_consumer → typed_nested_builder_and_hover_and_keyword_signatures
+entity GPUI Ship: build_release_candidate → matching_platform_and_ruby_abi_with_source_fallback AND no_unchecked_publication AND pull_requests_run_headless_checks_without_release_matrix
+entity GPUI Menu: user_selects_menu_item → existing_command_dispatched_once_in_active_window AND no_keyboard_dispatch_when_all_menu_entries_for_command_disabled
+entity GPUI Refresh: visible_virtual_rows_or_content_read_state → changed_dependencies_trigger_notified_frame_without_eager_row_load AND changes_arriving_during_render_are_not_lost
+entity GPUI Examples: inspect_demonstrations → runnable_small_and_large_patterns_without_opening_windows
+entity GPUI NativeNotices: build_native_gem → dependency_metadata_and_license_text_for_compiled_target
+entity GPUI Drag: drop_on_compatible_target → one_typed_payload_per_route and preserve_original_callback_errors
+entity GPUI BundleApp: package_application → explicit_portable_launcher_and_no_unlisted_user_files
+entity GPUI AdaptiveStyle: user_sets_layout_or_font → preserve_plain_defaults_and_apply_validated_flex_alignment_and_font_on_native
+entity GPUI Form: compose_form_with_choice_or_stepper_or_progress → typed_control_and_bounded_state_and_original_callback_behavior
+entity GPUI Charts: paint_polyline_or_polygon → validate_bounded_points_and_native_geometry_and_immutable_copy
+entity GPUI VerifySurface: inspect_consumer_or_high_cardinality_model → nested_completions_and_errors_and_lazy_range_work_without_gui
+entity GPUI InMemoryEvents: simulate native interactions on a test platform → no OS event loop AND native View routes to the correct Ruby session AND failures retain the first original exception
+entity GPUI ReviewFix: reread observed state across nested scopes or subscribe during stale update → preserve earliest version and refresh after invalidation
+entity GPUI EditorStyle: render input in a light or dark theme → paired legible default foreground and background with explicit style overrides
+entity GPUI PrivatePaths: compile portable release binaries → remap local paths and fail on residual build host home or repository paths

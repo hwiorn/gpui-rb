@@ -1,0 +1,45 @@
+module GPUI
+  class PixelSurface < Data
+    attr_reader fit: image_fit
+    attr_reader size: [Integer, Integer]?
+    attr_reader width: Integer
+    attr_reader height: Integer
+    attr_reader nv12: String
+  end
+
+  class NativePixelBuffer
+    attr_reader width: Integer
+    attr_reader height: Integer
+    def closed?: () -> bool
+  end
+
+  class NativePixelSurface < Data
+    attr_reader buffer: NativePixelBuffer
+    attr_reader fit: image_fit
+    attr_reader size: [Integer, Integer]?
+  end
+
+  # Full-range NV12 (8-bit Y, then interleaved CbCr), with even dimensions.
+  # A prepared buffer can be shared across elements and reused on each redraw.
+  class PixelBuffer
+    attr_reader width: Integer
+    attr_reader height: Integer
+    attr_reader nv12: String
+    def initialize: (width: Integer, height: Integer, nv12: String) -> void
+    # Upload once per block. Share the native frame across elements and redraws on this thread.
+    # Keep GPUI.run inside the block; the buffer expires at the end of the block, even on error.
+    def with_native: [T] () { (NativePixelBuffer) -> T } -> T
+    # Strides are bytes per row, including any trailing padding. Both default to width.
+    def self.from_planes: (width: Integer, height: Integer, luma: String, chroma: String,
+                           ?luma_stride: Integer, ?chroma_stride: Integer) -> PixelBuffer
+    def self.validate_size: (Integer width, Integer height) -> void
+  end
+
+  class Builder
+    # NV12 dimensions are even, 2..16384 and at most 8192×4320 pixels in total.
+    # Native macOS windows use CoreVideo. TestPlatform and other platforms convert the bytes to a GPUI image.
+    def surface: (width: Integer, height: Integer, nv12: String, ?fit: image_fit, ?size: [Integer, Integer]) -> PixelSurface
+               | (PixelBuffer buffer, ?fit: image_fit, ?size: [Integer, Integer]) -> PixelSurface
+               | (NativePixelBuffer buffer, ?fit: image_fit, ?size: [Integer, Integer]) -> NativePixelSurface
+  end
+end

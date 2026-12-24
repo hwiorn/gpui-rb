@@ -1,0 +1,26 @@
+module GPUI
+  class SpriteAsset
+    # Immutable, self-contained, shape-only SVG markup.
+    def initialize: (String markup) -> void
+    attr_reader source: String
+  end
+  type sprite_motion = :rotate | :pulse
+  type sprite_mode = :retained | :rerender
+  type sprite_easing = :linear | :ease_in_out | :ease_out_quint | :bounce
+  class Sprite < Data
+    attr_reader source: String
+    attr_reader motion: sprite_motion
+    attr_reader period_ms: Integer
+    attr_reader color: Integer
+    attr_reader size: Integer
+    attr_reader mode: sprite_mode
+    attr_reader easing: sprite_easing
+    attr_reader max_fps: Integer?
+  end
+  class Builder
+    # Animated monochrome SVG; period 1..60000 ms, size 1..512 px, max_fps 1..240.
+    # Easing controls rotation or pulse scale. Defaults: linear rotation, ease-out-quint
+    # scale. Bounce goes forward and back within one period in both native modes.
+    def sprite: (SpriteAsset asset, motion: sprite_motion, period_ms: Integer, color: String, ?size: Integer, ?easing: sprite_easing, ?mode: sprite_mode, ?max_fps: Integer?) -> Sprite
+  end
+end

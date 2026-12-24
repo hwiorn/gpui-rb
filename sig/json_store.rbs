@@ -1,0 +1,15 @@
+module GPUI
+  type json_value = nil | bool | Integer | Float | String | Array[json_value] | Hash[String, json_value]
+
+  class JsonStore
+    class Conflict < IOError
+    end
+
+    def initialize: (String path, format: String, ?max_bytes: Integer) -> void
+    attr_reader path: String
+    # Validate and adopt the current file revision.
+    def read: () -> Hash[String, json_value]
+    # Exclusive creation, or replacement only after accepting the current revision.
+    def write: (Hash[String, json_value] data) -> Integer
+  end
+end

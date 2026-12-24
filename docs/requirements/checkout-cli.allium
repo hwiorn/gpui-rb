@@ -1,0 +1,1 @@
+entity GPUI CheckoutCLI: run_bin_gpui_from_checkout_or_another_directory → resolve_own_library_without_installed_gpui_or_load_path_flags_and_create_project_in_callers_directory

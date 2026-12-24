@@ -1,0 +1,175 @@
+name: Native candidates
+'on':
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  gate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with: { persist-credentials: false }
+      - uses: ruby/setup-ruby@v1
+        with: { ruby-version: '4.0' }
+      - name: Reject tags that do not match the gemspec
+        run: |
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            version=$(ruby -r ./script/native -e 'print Native.spec.version')
+            test "$GITHUB_REF_NAME" = "v$version"
+          fi
+
+  checks:
+    needs: gate
+    uses: ./.github/workflows/ci.yml
+
+  compile:
+    needs: checks
+    runs-on: ${{ matrix.target.os }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        ruby: ['3.2', '3.3', '3.4', '4.0']
+        target:
+          - { os: macos-15, platform: arm64-darwin }
+          - { os: macos-15-intel, platform: x86_64-darwin }
+          - { os: ubuntu-24.04, platform: x86_64-linux-gnu }
+          - { os: ubuntu-24.04-arm, platform: aarch64-linux-gnu }
+    env:
+      PLATFORM: ${{ matrix.target.platform }}
+      ABI: ${{ matrix.ruby }}
+    steps:
+      - uses: actions/checkout@v6
+        with: { persist-credentials: false }
+      - if: runner.os == 'Linux'
+        run: bash script/ci_linux.sh build
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: ${{ matrix.ruby }}
+          rubygems: latest
+      - run: rustup default stable
+      - run: ruby script/native.rb check-host "$PLATFORM" "$ABI"
+      - run: cargo fetch --locked --manifest-path ext/gpui/Cargo.toml
+      - run: ruby script/native.rb compile
+        env: { CARGO_NET_OFFLINE: 'true' }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: abi-${{ matrix.target.platform }}-${{ matrix.ruby }}
+          path: native/
+          if-no-files-found: error
+          retention-days: 2
+
+  package:
+    needs: compile
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [arm64-darwin, x86_64-darwin, x86_64-linux-gnu, aarch64-linux-gnu]
+    env:
+      PLATFORM: ${{ matrix.platform }}
+    steps:
+      - uses: actions/checkout@v6
+        with: { persist-credentials: false }
+      - uses: ruby/setup-ruby@v1
+        with: { ruby-version: '4.0', rubygems: latest }
+      - uses: actions/download-artifact@v5
+        with:
+          pattern: abi-${{ matrix.platform }}-*
+          path: native
+          merge-multiple: true
+      - run: ruby script/native.rb package "$PLATFORM" 3.2,3.3,3.4,4.0
+      - run: cd pkg && shasum -a 256 -- *.gem > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gem-${{ matrix.platform }}
+          path: pkg/
+          if-no-files-found: error
+          retention-days: 2
+
+  verify:
+    needs: package
+    runs-on: ${{ matrix.target.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        ruby: ['3.2', '3.3', '3.4', '4.0']
+        target:
+          - { os: macos-15, platform: arm64-darwin }
+          - { os: macos-15-intel, platform: x86_64-darwin }
+          - { os: ubuntu-24.04, platform: x86_64-linux-gnu }
+          - { os: ubuntu-24.04-arm, platform: aarch64-linux-gnu }
+    env:
+      PLATFORM: ${{ matrix.target.platform }}
+      ABI: ${{ matrix.ruby }}
+    steps:
+      - uses: actions/checkout@v6
+        with: { persist-credentials: false }
+      - if: runner.os == 'Linux'
+        run: bash script/ci_linux.sh runtime
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: ${{ matrix.ruby }}
+          rubygems: latest
+      - run: ruby script/native.rb check-host "$PLATFORM" "$ABI"
+      - uses: actions/download-artifact@v5
+        with:
+          name: gem-${{ matrix.target.platform }}
+          path: pkg
+      - run: cd pkg && shasum -a 256 -c SHA256SUMS
+      - run: gem install json 'rexml:~>3.4' 'steep:~>1.10' --no-document
+      - run: ruby script/verify_native.rb pkg/*-"$PLATFORM".gem --full
+
+  source:
+    needs: checks
+    runs-on: macos-15
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v6
+        with: { persist-credentials: false }
+      - uses: ruby/setup-ruby@v1
+        with: { ruby-version: '4.0', rubygems: latest }
+      - run: rustup default stable
+      - run: cargo fetch --locked --manifest-path ext/gpui/Cargo.toml
+      - run: gem install json 'rexml:~>3.4' 'steep:~>1.10' --no-document
+      - name: Install and exercise the source fallback without a prebuilt extension
+        env: { CARGO_NET_OFFLINE: 'true' }
+        run: |
+          mkdir pkg
+          gem build gpui.gemspec --output "pkg/$(ruby -r ./script/native -e 'print Native.spec.file_name')"
+          gem install --local --ignore-dependencies --no-document --install-dir "$RUNNER_TEMP/gpui-source" pkg/*.gem
+          ruby test/installed.rb "$RUNNER_TEMP/gpui-source"
+          cd pkg && shasum -a 256 -- *.gem > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gem-source
+          path: pkg/
+          if-no-files-found: error
+          retention-days: 2
+
+  assemble:
+    needs: [verify, source]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with: { persist-credentials: false }
+      - uses: ruby/setup-ruby@v1
+        with: { ruby-version: '4.0', rubygems: latest }
+      - uses: actions/download-artifact@v5
+        with:
+          pattern: gem-*
+          path: artifacts
+      - run: ruby script/candidates.rb
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verified-gems
+          path: dist/
+          if-no-files-found: error

@@ -1,0 +1,77 @@
+module GPUI
+  # An immutable, native measurement. first...limit is in data order.
+  class UniformListSnapshot < Data
+    attr_reader first: Integer
+    attr_reader limit: Integer
+    attr_reader count: Integer
+    attr_reader width: Float
+    attr_reader height: Float
+    attr_reader row_height: Float
+    attr_reader offset_x: Float
+    attr_reader offset_y: Float
+    attr_reader content_width: Float
+    attr_reader content_height: Float
+    attr_reader y_flipped: bool
+    attr_reader scrollable: bool
+    attr_reader scrolled_to_end: bool?
+    def logical_scroll_top_index: () -> Integer
+    # Viewport-relative top of a visible row. May be negative for a clipped row.
+    def row_y: (Integer index) -> Float
+  end
+
+  class UniformListDecoration
+    # Called during native prepaint with the current viewport. Draw at most 2048
+    # shapes; state may be read, not changed. Do not call desktop services.
+    def initialize: () { (Drawing, UniformListSnapshot) -> void } -> void
+    def compute: (UniformListSnapshot viewport) -> Canvas
+
+    # Passive text, canvas, row and column content. At most 128 nodes, 8 levels,
+    # 2048 shapes and 1 MiB of encoded data, including the implicit root column.
+    class Overlay
+      def initialize: () { (_TooltipContent, UniformListSnapshot) -> void } -> void
+      def compute: (UniformListSnapshot viewport) -> Layout
+    end
+    def self.overlay: () { (_TooltipContent, UniformListSnapshot) -> void } -> Overlay
+
+    # Live buttons and visual layouts use the lazy row event lifecycle.
+    # Do not nest lists, scroll views or queries. Mutate state only in event handlers.
+    class Interactive
+      def initialize: () { (Builder, UniformListSnapshot) -> void } -> void
+      def compute: (UniformListSnapshot viewport) -> Layout
+    end
+    def self.interactive: () { (Builder, UniformListSnapshot) -> void } -> Interactive
+  end
+
+  type uniform_decoration = UniformListDecoration | UniformListDecoration::Overlay | UniformListDecoration::Interactive
+
+  class UniformListScrollHandle
+    type strategy = :top | :center | :bottom | :nearest
+    def initialize: () -> void
+    # Offsets are 0..511 rows. Only strict requests reposition a fully visible item.
+    def scroll_to_item: (Integer index, ?strategy: strategy, ?offset: Integer, ?strict: bool) -> void
+    def scroll_to_bottom: () -> void
+    # Observations stay nil until native prepaint, and reset when detached.
+    def snapshot: () -> UniformListSnapshot?
+    # A pending target (including the bottom row) precedes the topmost visible row.
+    # Zero for a mounted empty list; nil before observation or after detaching.
+    def logical_scroll_top_index: () -> Integer?
+    def y_flipped?: () -> bool?
+    def scrollable?: () -> bool?
+    def scrolled_to_end?: () -> bool?
+  end
+
+  class Builder
+    # Uniform list with up to 10,000,000 rows; viewport 1..4096px.
+    # Keep a scroll handle outside the render block, or use scroll_to + scroll_revision.
+    # row_height: :auto measures the width_from_item sample (default index 0).
+    # The sample is at least ceil(viewport cap / 512) px to bound visible work.
+    # height: :auto infers the viewport from content; sizing: :infer uses height as its cap.
+    # Set decoration: [marks, controls] to paint layers in order, back to front.
+    def uniform_list: (count: Integer, ?focus_key: focus_key?, ?item_key: (^(Integer) -> focus_key)?,
+                       ?height: (Integer | :auto), ?width: Integer?, ?row_height: (Integer | :auto),
+                       ?scroll_to: Integer?, ?scroll_revision: Integer,
+                       ?track_scroll: UniformListScrollHandle?, ?decoration: (uniform_decoration | Array[uniform_decoration])?,
+                       ?sizing: (:auto | :infer), ?horizontal_sizing: (:fit_list | :unconstrained),
+                       ?width_from_item: Integer?, ?y_flipped: bool) { (Builder, Integer) -> void } -> VirtualList
+  end
+end

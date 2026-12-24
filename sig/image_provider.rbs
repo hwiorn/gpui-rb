@@ -1,0 +1,38 @@
+module GPUI
+  type image_asset_name = String | Symbol | ImageAsset
+  type image_asset_source = String | ImageAsset
+
+  class ImageAsset < Data
+    def self.new: (String bytes) -> ImageAsset
+    attr_reader bytes: String
+    def key: () -> String
+  end
+
+  class CachePixels < Data
+    def self.new: (width: Integer, height: Integer, bgra: String) -> CachePixels
+    attr_reader width: Integer
+    attr_reader height: Integer
+    attr_reader bgra: String
+  end
+
+  class CachedImage < Data
+    attr_reader style: Style
+    attr_reader pixels: CachePixels
+  end
+
+  class ImageProvider
+    def initialize: (?store: ImageStore, ?capacity: Integer) ?{ (String | Symbol) -> image_asset_source } -> void
+    attr_reader store: ImageStore
+    attr_reader capacity: Integer
+    def resolve: (image_asset_name name, ?registry: ImageRegistry?) -> image_asset_source
+    def load: (image_asset_name name, ?registry: ImageRegistry?) -> ImageCacheItem
+    def remove: (image_asset_name name, ?registry: ImageRegistry?) -> void
+    def generation: () -> Integer
+    def invalidate: () -> void
+  end
+
+  class Builder
+    # Render the owned first frame even if the source was evicted.
+    def cached_image: (CachePixels pixels, ?style: Style?) -> CachedImage
+  end
+end

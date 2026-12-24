@@ -1,0 +1,3 @@
+entity GPUI Precompile: assemble(platform, abis) AND matching_platform_and_build and complete_abi_set → native_gem_without_extensions and source_gem_has_cargo
+entity GPUI Headless: installed → load_correct_abi and validate_frame_without_window
+entity GPUI Desktop: declare_windows_or_dock_or_editor_or_background_work → typed_and_validated and no_implicit_test_window

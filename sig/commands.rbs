@@ -1,0 +1,8 @@
+module GPUI
+  class Commands
+    # Bind a unique shortcut, e.g. cmd-s, ctrl-shift-s, cmd-, or f5. Without one, use menus or dispatch.
+    def register: (Symbol name, ?shortcut: String?) { () -> void } -> self
+    # Run the registered handler by name. Unknown names raise KeyError.
+    def dispatch: (Symbol name) -> void
+  end
+end

@@ -1,0 +1,17 @@
+module GPUI
+  class PaintBounds < Data
+    attr_reader x: Float
+    attr_reader y: Float
+    attr_reader width: Float
+    attr_reader height: Float
+  end
+  class MeasuredCanvas < Data
+    attr_reader style: Style
+  end
+  class Builder
+    # Window-space logical bounds; pen coordinates are relative to the canvas origin.
+    # Nest in interactive for local pointer coordinates, including in queries and lazy rows.
+    def measured_canvas: [T] (?style: Style?, prepaint: ^(PaintBounds) -> T) { (Drawing, PaintBounds, T) -> void } -> MeasuredCanvas
+                       | (?style: Style?) { (Drawing, PaintBounds, nil) -> void } -> MeasuredCanvas
+  end
+end

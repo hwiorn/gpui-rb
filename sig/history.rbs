@@ -1,0 +1,19 @@
+module GPUI
+  class History[A]
+    # Keep at most limit undo steps. Arrays, hashes and strings are snapshotted.
+    def initialize: (A initial, ?limit: Integer) -> void
+    def value: () -> A
+    def revision: () -> Integer
+    # False for stale revisions or unchanged content; a new branch clears redo.
+    def commit: (A next_value, ?revision: Integer?) -> bool
+    def undo?: () -> bool
+    def redo?: () -> bool
+    def undo: () -> bool
+    def redo: () -> bool
+    # Discard all history and mark the supplied value clean.
+    def reset: (A value) -> void
+    # Mark the current value clean without performing I/O.
+    def save: () -> void
+    def dirty?: () -> bool
+  end
+end

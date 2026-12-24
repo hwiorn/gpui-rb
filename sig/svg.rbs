@@ -1,0 +1,39 @@
+module GPUI
+  type svg_number = Float | Integer
+  type svg_pair = [svg_number, svg_number]
+  type svg_easing = :linear | :quadratic | :ease_in_out | :ease_out_quint | :heartbeat | ^(Float) -> svg_number
+  type svg_pose = { ?rotation: svg_number, ?scale: svg_pair, ?translate: svg_pair, ?alpha: svg_number }
+  type svg_track = { scale: svg_pair, translate: svg_pair, alpha: svg_number, ?duration_ms: Integer,
+                     ?from: svg_pose, ?spin: bool, ?alternate: bool, ?max_fps: Integer, ?easing: svg_easing,
+                     ?alpha_easing: svg_easing, ?translation_easing: svg_easing, ?rotation_easing: svg_easing, ?scale_easing: svg_easing }
+  class Svg < Data
+    attr_reader tint: Integer?
+    attr_reader rotation: (Integer | Float)?
+    attr_reader transform: svg_track?
+    attr_reader source: String
+    attr_reader style: Style
+  end
+  class Builder
+    # Timed transforms repeat every duration_ms, from the starting pose to the supplied
+    # properties. Use spin for a continuous turn instead. Track easing overrides easing.
+    # Tint (#RRGGBB) or rotation (-360..360 degrees) enables monochrome native SVG.
+    # Local shape-only SVG; no references, declarations, scripts or CSS.
+    # Named assets resolve through the explicit provider. Callable curves run with normalized frame progress.
+    def svg: (String path, ?tint: String?, ?rotation: (Integer | Float)?, ?style: Style?, ?scale: svg_pair, ?translate: svg_pair, ?alpha: (Float | Integer), ?duration_ms: Integer,
+        ?from: svg_pose, ?spin: bool, ?alternate: bool, ?max_fps: Integer, ?easing: svg_easing,
+        ?alpha_easing: svg_easing, ?scale_easing: svg_easing, ?translation_easing: svg_easing, ?rotation_easing: svg_easing) -> Svg
+          | ((String | Symbol) name, assets: ImageProvider, ?tint: String?, ?rotation: (Integer | Float)?, ?style: Style?, ?scale: svg_pair, ?translate: svg_pair, ?alpha: (Float | Integer), ?duration_ms: Integer,
+        ?from: svg_pose, ?spin: bool, ?alternate: bool, ?max_fps: Integer, ?easing: svg_easing,
+        ?alpha_easing: svg_easing, ?scale_easing: svg_easing, ?translation_easing: svg_easing, ?rotation_easing: svg_easing) -> Svg
+    # SVG paths and transforms. Only local, self-contained vector assets.
+    def svg_data: (String source, ?tint: String?, ?rotation: (Integer | Float)?, ?style: Style?, ?scale: svg_pair, ?translate: svg_pair, ?alpha: (Float | Integer), ?duration_ms: Integer,
+        ?from: svg_pose, ?spin: bool, ?alternate: bool, ?max_fps: Integer, ?easing: svg_easing,
+        ?alpha_easing: svg_easing, ?scale_easing: svg_easing, ?translation_easing: svg_easing, ?rotation_easing: svg_easing) -> Svg
+    def vector_image: (String path, ?tint: String?, ?rotation: (Integer | Float)?, ?style: Style?, ?scale: svg_pair, ?translate: svg_pair, ?alpha: (Float | Integer), ?duration_ms: Integer,
+        ?from: svg_pose, ?spin: bool, ?alternate: bool, ?max_fps: Integer, ?easing: svg_easing,
+        ?alpha_easing: svg_easing, ?scale_easing: svg_easing, ?translation_easing: svg_easing, ?rotation_easing: svg_easing) -> Svg
+                   | ((String | Symbol) name, assets: ImageProvider, ?tint: String?, ?rotation: (Integer | Float)?, ?style: Style?, ?scale: svg_pair, ?translate: svg_pair, ?alpha: (Float | Integer), ?duration_ms: Integer,
+        ?from: svg_pose, ?spin: bool, ?alternate: bool, ?max_fps: Integer, ?easing: svg_easing,
+        ?alpha_easing: svg_easing, ?scale_easing: svg_easing, ?translation_easing: svg_easing, ?rotation_easing: svg_easing) -> Svg
+  end
+end

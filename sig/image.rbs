@@ -1,0 +1,63 @@
+module GPUI
+  type image_fit = :contain | :cover | :none | :fill | :scale_down
+  type image_status = String | ImageStatus
+  class ImageRegistry
+    def initialize: () -> void
+    def register: (String extension) { (String absolute_path) -> String? } -> ImageRegistry
+    def extensions: () -> Array[String]
+    def loader_for: (String path) -> (^(String) -> String?)?
+  end
+  class ImageStyle < Data
+    def self.new: (?fit: image_fit, ?grayscale: bool, ?loading: image_status?, ?fallback: image_status?) -> ImageStyle
+    attr_reader fit: image_fit
+    attr_reader grayscale: bool
+    attr_reader loading: image_status?
+    attr_reader fallback: image_status?
+  end
+  interface _ImageStatusBuilder
+    def text: (String content, ?size: Integer, ?weight: weight, ?style: Style) -> Text
+  end
+  class ImageStatus < Data
+    attr_reader layout: Layout
+  end
+  class ImageBytes < Data
+    def image_style: () -> ImageStyle
+    attr_reader bytes: String
+    attr_reader cache: ImageProvider?
+    attr_reader fit: image_fit
+    attr_reader grayscale: bool
+    attr_reader loading: image_status?
+    attr_reader fallback: image_status?
+    attr_reader style: Style
+  end
+  class Image < Data
+    def image_style: () -> ImageStyle
+    # Built-in GPUI 0.3 registry. The local safe loader accepts a narrower set.
+    def self.extensions: () -> Array[String]
+    # Uses native Img::extensions when loaded, otherwise the matching pinned registry.
+    def self.extensions_for: (? (:default | ImageRegistry) decoder) -> Array[String]
+    attr_reader fit: image_fit
+    attr_reader grayscale: bool
+    attr_reader loading: image_status?
+    attr_reader fallback: image_status?
+    attr_reader cache: (String | ImageProvider)?
+    attr_reader failed: bool?
+    attr_reader path: String
+    attr_reader style: Style
+  end
+
+  class Builder
+    # Composable native replacement; only the displayed status is mounted.
+    def image_content: (?style: Style?, ?gap: Integer) { (Builder) -> void } -> ImageStatus
+    # Noninteractive loading/fallback column of 1..4 text lines without ids.
+    def image_status: (?style: Style?, ?gap: Integer) { (_ImageStatusBuilder) -> void } -> ImageStatus
+    # Owned encoded PNG, JPEG, GIF, BMP or WebP, up to 4 MiB. No path or URL resolution.
+    def image_bytes: (String bytes, ?cache: ImageProvider?, ?style: Style?, ?image_style: ImageStyle, ?fit: image_fit, ?grayscale: bool, ?loading: image_status?, ?fallback: image_status?) -> ImageBytes
+    # Load local PNG, JPEG, GIF, BMP or WebP. Set width and height via GPUI.style.
+    def image: (String path, ?style: Style?, ?image_style: ImageStyle, ?fit: image_fit, ?grayscale: bool, ?loading: image_status?, ?fallback: image_status?, ?cache: (String | Symbol)?) -> Image
+             | (String path, registry: ImageRegistry, ?style: Style?, ?image_style: ImageStyle, ?fit: image_fit, ?grayscale: bool, ?loading: image_status?, ?fallback: image_status?, ?cache: ImageProvider?) -> (Image | ImageBytes)
+             | ((String | Symbol) name, cache: ImageProvider, ?registry: ImageRegistry, ?style: Style?, ?image_style: ImageStyle, ?fit: image_fit, ?grayscale: bool, ?loading: image_status?, ?fallback: image_status?) -> (Image | ImageBytes)
+             | (ImageAsset asset, cache: ImageProvider, ?style: Style?, ?image_style: ImageStyle, ?fit: image_fit, ?grayscale: bool, ?loading: image_status?, ?fallback: image_status?) -> ImageBytes
+    alias img image
+  end
+end

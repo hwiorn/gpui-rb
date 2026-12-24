@@ -1,0 +1,13 @@
+module GPUI
+  class Picker
+    # Create once outside the render block with unique choices and an existing selection.
+    def initialize: (Array[String] items, selected: State[String]) -> void
+    attr_reader query: State[String]
+    attr_reader selected: State[String]
+  end
+
+  class Builder
+    # Search and highlight without committing. Only activation changes the selected choice.
+    def picker: (String label, Picker picker, ?height: Integer) ?{ (String chosen) -> void } -> Layout
+  end
+end

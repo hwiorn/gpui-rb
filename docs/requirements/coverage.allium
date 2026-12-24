@@ -1,0 +1,4 @@
+entity GPUI ExtendBuilder: build(grid or scroll or image or animation) → typed_receiver and validated_snapshot and native_element
+entity GPUI Window: run(window_options) → validate_before_native_start
+entity GPUI Commands: key_event_registered → one_callback_and_refresh or propagate_error
+entity GPUI Delivery: package_installed → signatures_discoverable and source_matches and no_window_in_default_checks

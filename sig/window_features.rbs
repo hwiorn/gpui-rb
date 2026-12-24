@@ -1,0 +1,41 @@
+module GPUI
+  # Frames per second, or :display for no limit, while a window is inactive, the system saves
+  # power or the machine is hot.
+  type frame_rates = Hash[:inactive | :low_power | :thermal, Integer | :display]
+
+  class WindowFeatures
+    type anchor = :top_left | :top_center | :top_right | :left_center | :center | :right_center |
+                  :bottom_left | :bottom_center | :bottom_right
+    type pair = [Integer, Integer]
+    type kind = :normal | :popup | :floating | :dialog | :layer_shell
+
+    # Screen coordinates use logical pixels. Anchor offsets are signed x/y deltas.
+    # Explicit position or anchor requires a window size; display is zero-based.
+    # On macOS, show: false opens a focusable normal window hidden for three seconds.
+    # macOS joins windows with the same tab_group into tabs, depending on the user's
+    # settings. Give it to every window of the group. Ignored elsewhere.
+    def initialize: (?kind: kind, ?titlebar: (:standard | :hidden | :transparent),
+                     ?background: (:opaque | :transparent | :blurred), ?decorations: (:client | :server)?,
+                     ?position: pair?, ?anchor: anchor?, ?offset: pair?, ?display: (Integer | String)?, ?min_size: pair?,
+                     ?movable: bool, ?minimizable: bool, ?focus: bool, ?show: bool, ?titlebar_drag: bool, ?tab_group: String?, ?maximized: bool, ?display_p3: bool, ?traffic_lights: [Integer, Integer]?, ?frame_rates: frame_rates?) -> void
+    def to_h: () -> Hash[Symbol, Symbol | String | pair | Integer | bool | Hash[Symbol, Integer]]
+    def self.encode: (WindowFeatures features, pair? size) -> Hash[Symbol, Symbol | String | pair | Integer | bool | Hash[Symbol, Integer]]
+    def self.native_views?: () -> bool
+    def self.layer_shell?: () -> bool
+    # True for hosts supporting initially hidden windows and Desktop#hide_application.
+    def self.temporary_hide?: () -> bool
+  end
+
+  class Embedded < Data
+    attr_reader content_type: :web | :text
+    attr_reader content: String
+    attr_reader width: Integer
+    attr_reader height: Integer
+  end
+
+  class Builder
+    # macOS WKWebView (escaped plain text) or editable NSTextView with local native state.
+    # Other hosts show a non-editable text fallback. No URL or HTML input.
+    def native_view: (:web | :text content_type, String content, width: Integer, height: Integer) -> Embedded
+  end
+end

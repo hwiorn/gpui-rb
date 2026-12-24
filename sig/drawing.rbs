@@ -1,0 +1,68 @@
+module GPUI
+  type coord = Integer | Float
+
+  class Canvas < Data
+    attr_reader width: coord
+    attr_reader height: coord
+  end
+
+  # Immutable local geometry. Reuse one path for multiple draws.
+  class Path
+    def initialize: () { (Builder) -> void } -> void
+
+    class Builder
+      def move_to: (coord x, coord y) -> void
+      def line_to: (coord x, coord y) -> void
+      # End point first, then the quadratic control point.
+      def curve_to: (coord x, coord y, coord cx, coord cy) -> void
+      # End point first, then control points in travel order.
+      def cubic_bezier_to: (coord x, coord y, coord cx1, coord cy1, coord cx2, coord cy2) -> void
+      # Elliptical arc to x,y. Positive radii; rotation in degrees.
+      def arc_to: (coord x, coord y, rx: coord, ry: coord, ?rotation: coord, ?large_arc: bool, ?sweep: bool) -> void
+      def close: () -> void
+    end
+  end
+
+  class Drawing
+    # One continuous dash pattern per stroke. Draw fill before stroke. Strokes default to :butt caps and
+    # :miter joins up to 4 line widths; fills default to :even_odd, which leaves overlaps empty.
+    def path: (Path shape, ?fill: String, ?stroke: String, ?width: coord, ?dash: Array[coord], ?opacity: coord, ?cap: (:butt | :square | :round)?, ?join: (:miter | :round | :bevel)?, ?miter_limit: coord?, ?fill_rule: (:even_odd | :non_zero)?) -> void
+            | (?fill: String, ?stroke: String, ?width: coord, ?dash: Array[coord], ?opacity: coord, ?cap: (:butt | :square | :round)?, ?join: (:miter | :round | :bevel)?, ?miter_limit: coord?, ?fill_rule: (:even_odd | :non_zero)?) { (Path::Builder) -> void } -> void
+    def gradient_path: (Path shape, from: String, to: String, ?angle: coord, ?start: coord, ?stop: coord, ?space: :srgb | :oklab, ?opacity: coord, ?from_opacity: coord, ?to_opacity: coord, ?fill_rule: (:even_odd | :non_zero)?) -> void
+                     | (from: String, to: String, ?angle: coord, ?start: coord, ?stop: coord, ?space: :srgb | :oklab, ?opacity: coord, ?from_opacity: coord, ?to_opacity: coord, ?fill_rule: (:even_odd | :non_zero)?) { (Path::Builder) -> void } -> void
+    def initialize: (coord width, coord height) -> void
+    def rect: (coord x, coord y, coord width, coord height, fill: String, ?radius: coord, ?opacity: coord) -> void
+    # Stretch the first frame of encoded PNG, JPEG, GIF, BMP or WebP bytes over a box. An unknown format
+    # raises here; a damaged image, a side above 16384 pixels or more than 64 MiB decoded,
+    # about 16.7 million pixels, draws nothing and is reported on stderr.
+    def image: (coord x, coord y, coord width, coord height, String bytes, ?radius: coord, ?opacity: coord, ?grayscale: bool) -> void
+    # Cut the shapes of the block at a box. Coordinates stay those of the canvas.
+    def clip: (coord x, coord y, coord width, coord height) { (Drawing) -> void } -> void
+    # Clockwise degrees from the top, 0..360. Stops in 0..1; equal stops create a sharp edge.
+    def gradient: (coord x, coord y, coord width, coord height, from: String, to: String, ?angle: coord,
+                   ?start: coord, ?stop: coord, ?space: :srgb | :oklab, ?radius: coord, ?opacity: coord, ?from_opacity: coord, ?to_opacity: coord) -> void
+    # Two-stop gradient clipped to a closed polygon of 3..4096 points.
+    def gradient_polygon: (Array[[coord, coord]] points, from: String, to: String, ?angle: coord,
+                           ?start: coord, ?stop: coord, ?space: :srgb | :oklab, ?opacity: coord, ?from_opacity: coord, ?to_opacity: coord, ?fill_rule: (:even_odd | :non_zero)?) -> void
+    # Diagonal stripes with stripe and gap in 0.01..255 px.
+    def pattern: (coord x, coord y, coord width, coord height, color: String, ?stripe: coord, ?gap: coord, ?radius: coord, ?opacity: coord) -> void
+    # Draw an outer shadow before the fill, or an inset shadow after it. Opacity is in 0..1.
+    def shadow: (coord x, coord y, coord width, coord height, color: String, ?dx: coord, ?dy: coord,
+                 ?blur: coord, ?spread: coord, ?radius: coord, ?opacity: coord, ?inset: bool) -> void
+    def circle: (coord x, coord y, coord radius, fill: String, ?opacity: coord) -> void
+    def line: (coord x, coord y, coord x2, coord y2, color: String, ?width: coord, ?opacity: coord, ?cap: (:butt | :square | :round)?, ?join: (:miter | :round | :bevel)?, ?miter_limit: coord?) -> void
+    # Top-left canvas position. Single UTF-8 line (1..4096 bytes), #RRGGBB; size 1..256 px, default 14.
+    # Width defaults to clipping. Right/center alignment and clipping require a width.
+    def text: (coord x, coord y, String content, color: String, ?size: Integer, ?opacity: coord,
+               ?width: coord?, ?align: :left | :center | :right, ?overflow: :clip | :visible | :ellipsis) -> void
+    # Open path of 2..4096 local coordinate pairs.
+    def polyline: (Array[[coord, coord]] points, color: String, ?width: coord, ?dash: Array[coord], ?opacity: coord, ?cap: (:butt | :square | :round)?, ?join: (:miter | :round | :bevel)?, ?miter_limit: coord?) -> void
+    # Closed, filled path of 3..4096 local coordinate pairs.
+    def polygon: (Array[[coord, coord]] points, fill: String, ?opacity: coord, ?fill_rule: (:even_odd | :non_zero)?) -> void
+  end
+
+  class Builder
+    # Draw in local pixel coordinates using #RRGGBB colors.
+    def canvas: (width: coord, height: coord) { (Drawing) -> void } -> Canvas
+  end
+end

@@ -1,0 +1,43 @@
+module GPUI
+  # Restricted visual content for previews and overlays.
+  interface _TooltipContent
+    def column: (?gap: Integer, ?style: Style) { (_TooltipContent) -> void } -> Layout
+    def row: (?gap: Integer, ?style: Style) { (_TooltipContent) -> void } -> Layout
+    def text: (String content, ?size: Integer, ?weight: weight, ?style: Style) -> Text
+    def canvas: (width: coord, height: coord) { (Drawing) -> void } -> Canvas
+  end
+
+  # Ordinary hints also support visual media. Both image status trees remain passive.
+  interface _PassiveHint
+    def column: (?gap: Integer, ?style: Style) { (_PassiveHint) -> void } -> Layout
+    def row: (?gap: Integer, ?style: Style) { (_PassiveHint) -> void } -> Layout
+    def center: (?gap: Integer, ?style: Style) { (_PassiveHint) -> void } -> Layout
+    def grid: (columns: Integer, ?gap: Integer, ?style: Style) { (_PassiveHint) -> void } -> Layout
+    def text: (String content, ?size: Integer, ?weight: weight, ?style: Style) -> Text
+    def canvas: (width: coord, height: coord) { (Drawing) -> void } -> Canvas
+    def rich_text: (?size: Integer, ?style: Style?, ?mode: :highlights | :default | :runs) { (Inline) -> void } -> RichText
+    def surface: (width: Integer, height: Integer, nv12: String, ?fit: image_fit, ?size: [Integer, Integer]) -> PixelSurface
+               | (PixelBuffer buffer, ?fit: image_fit, ?size: [Integer, Integer]) -> PixelSurface
+               | (NativePixelBuffer buffer, ?fit: image_fit, ?size: [Integer, Integer]) -> NativePixelSurface
+    def cached_image: (CachePixels pixels, ?style: Style?) -> CachedImage
+    def image_content: (?style: Style?, ?gap: Integer) { (_PassiveHint) -> void } -> ImageStatus
+    def image_status: (?style: Style?, ?gap: Integer) { (_ImageStatusBuilder) -> void } -> ImageStatus
+    def image_bytes: (String bytes, ?cache: ImageProvider?, ?style: Style?, ?image_style: ImageStyle, ?fit: image_fit, ?grayscale: bool, ?loading: image_status?, ?fallback: image_status?) -> ImageBytes
+    def image: (String path, ?style: Style?, ?image_style: ImageStyle, ?fit: image_fit, ?grayscale: bool, ?loading: image_status?, ?fallback: image_status?, ?cache: (String | Symbol)?) -> Image
+    def svg: (String path, ?tint: String?, ?rotation: (Integer | Float)?, ?style: Style?, ?scale: svg_pair, ?translate: svg_pair, ?alpha: (Float | Integer)) -> Svg
+    def svg_data: (String source, ?tint: String?, ?rotation: (Integer | Float)?, ?style: Style?, ?scale: svg_pair, ?translate: svg_pair, ?alpha: (Float | Integer)) -> Svg
+  end
+
+  class Tooltip
+    attr_reader description: String
+    attr_reader delay_ms: Integer?
+    attr_reader hoverable: bool
+    attr_reader child: Layout
+    def initialize: (description: String, ?delay_ms: Integer, hoverable: true, ?gap: Integer, ?style: Style) { (Builder) -> void } -> void
+                    | (description: String, ?delay_ms: Integer, ?hoverable: bool, ?gap: Integer, ?style: Style) { (_PassiveHint) -> void } -> void
+  end
+
+  # Omit delay_ms for GPUI's default. Set hoverable to keep the hint under the pointer.
+  def self.tooltip: (description: String, ?delay_ms: Integer, hoverable: true, ?gap: Integer, ?style: Style) { (Builder) -> void } -> Tooltip
+                    | (description: String, ?delay_ms: Integer, ?hoverable: bool, ?gap: Integer, ?style: Style) { (_PassiveHint) -> void } -> Tooltip
+end

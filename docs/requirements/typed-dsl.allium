@@ -1,0 +1,3 @@
+entity GPUI TypedTree: build(block) → root.children = block.elements_in_order AND nested.receiver_type = Builder
+entity GPUI StrictOptions: element(invalid_argument) → rejected_before_append
+entity GPUI TypedState: assign(state, value) AND value.type conforms_to state.type → state.value = value

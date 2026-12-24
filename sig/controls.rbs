@@ -1,0 +1,60 @@
+module GPUI
+  class TableModel
+    # The reader receives a zero-based absolute index and returns one cell per header.
+    def initialize: (Array[String] headers, count: Integer, ?page_size: Integer) { (Integer) -> Array[String] } -> void
+    attr_reader count: Integer
+    attr_reader headers: Array[String]
+    attr_reader page_count: Integer
+    attr_accessor page: Integer
+    def each_range: (Integer first, Integer limit) { (Integer, Array[String]) -> void } -> void
+    def each_visible: () { (Integer, Array[String]) -> void } -> void
+  end
+
+  type column_alignment = :left | :center | :right
+
+  class VirtualTable < Data
+    attr_reader show_header: bool
+    attr_reader widths: Array[Integer?]?
+    attr_reader alignments: Array[column_alignment]?
+    attr_reader selected: State[Integer]?
+    attr_reader activation: ^(Integer) -> void | nil
+    attr_reader model: TableModel
+    attr_reader height: Integer
+  end
+
+  class Tree
+    # The loader receives a path and returns unique child names, or [] for a leaf.
+    def initialize: (Array[String] roots) { (Array[String]) -> Array[String] } -> void
+    type status = :expanded | :collapsed | :leaf
+    def label: (Array[String] path, status state) -> String
+    def virtual_rows: (String title) ?{ (Array[String]) -> void } -> [TableModel, ^(Integer) -> void]
+    def each_visible: () { (Array[String], status) -> void } -> void
+    def toggle: (Array[String] path) -> status
+  end
+
+  class Builder
+    # Scroll a lazy hierarchy, fetching only requested labels. Select a leaf by its full path.
+    def virtual_tree: (Tree model, ?title: String, ?height: Integer) ?{ (Array[String]) -> void } -> VirtualTable
+    # Expand branches on demand; the callback receives the complete leaf path.
+    def tree: (Tree model) ?{ (Array[String]) -> void } -> Layout
+    # Choose one named item; selected must already be one of the choices.
+    def choice: (String label, State[String] selected, items: Array[String]) -> Layout
+    # Increase or decrease by a positive step, clamped to the inclusive bounds.
+    def stepper: (String label, State[Integer] value, min: Integer, max: Integer, ?step: Integer) -> Layout
+    # Display a determinate ratio between 0 and 1, including the percentage.
+    def progress: (String label, (Float | Integer) ratio, ?width: Integer) -> Layout
+    # Native virtual scrolling; only visible text rows are requested.
+    # Optional state and activation use the absolute zero-based row index.
+    # Widths in pixels (nil flexes) and alignments must each match header count.
+    # Keyboard navigation changes selected; only Enter, Space and clicks activate.
+    # Use distinct focus keys for dynamic views that share a selection.
+    # Set show_header: false when providing your own aligned column controls.
+    def virtual_table: (TableModel model, ?height: Integer, ?selected: State[Integer]?, ?widths: Array[Integer?]?, ?alignments: Array[column_alignment]?, ?focus_key: focus_key?, ?show_header: bool) ?{ (Integer) -> void } -> VirtualTable
+    # Toggle a boolean state when clicked. Keep the state outside the render block.
+    def checkbox: (String label, State[bool] checked) -> Button
+    # Select the zero-based index of a tab in the supplied integer state.
+    def tabs: (Array[String] labels, State[Integer] active) -> Layout
+    # Passing a callback adds a selection button for each visible row.
+    def table: (TableModel model) ?{ (Integer) -> void } -> Layout
+  end
+end

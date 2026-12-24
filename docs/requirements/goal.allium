@@ -1,0 +1,5 @@
+entity GPUI NativeReturn: close_last_window or callback_error → return_to_ruby or raise_original_error
+entity GPUI Compose: state_write → invalidate_dependent_computed_values AND preserve_component_state
+entity GPUI Appearance: render(node) → resolve(theme, density, inline_style) without_replacing_action
+entity GPUI Model: request_page → read_visible_rows_only
+entity GPUI Discovery: editor_completion → nested_builder_methods_are_typed

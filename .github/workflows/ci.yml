@@ -1,0 +1,49 @@
+name: CI
+'on':
+  push:
+    branches: [main]
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-24.04, ruby: '3.2' }
+          - { os: ubuntu-24.04, ruby: '3.4' }
+          - { os: ubuntu-24.04, ruby: '4.0' }
+          - { os: macos-15, ruby: '4.0' }
+    env:
+      CARGO_INCREMENTAL: '0'
+      CARGO_TARGET_DIR: ${{ github.workspace }}/target
+    steps:
+      - uses: actions/checkout@v6
+        with: { persist-credentials: false }
+      - if: runner.os == 'Linux'
+        run: bash script/ci_linux.sh build
+      - name: Enable video tests on the headless runners
+        run: |
+          if ! command -v ffmpeg >/dev/null; then
+            if [[ "$RUNNER_OS" == Linux ]]; then
+              sudo apt-get install -y ffmpeg
+            else
+              brew install ffmpeg
+            fi
+          fi
+          ffmpeg -version
+      - run: rustup default stable
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: ${{ matrix.ruby }}
+          rubygems: latest
+          bundler-cache: true
+      - run: bundle exec rbs -I sig validate
+      - run: bundle exec ruby script/check.rb
+      - run: gem build gpui.gemspec

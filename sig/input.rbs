@@ -1,0 +1,28 @@
+module GPUI
+  type input_handler = ^(String) -> void
+
+  type highlighter = ^(String, Inline) -> void
+
+  class Input < Data
+    attr_reader state: State[String]
+    attr_reader placeholder: String
+    attr_reader visible_lines: Integer?
+    attr_reader line_numbers: bool
+    attr_reader multiline: bool
+    attr_reader style: Style
+    attr_reader wrap: bool
+    attr_reader read_only: bool
+    attr_reader on_change: input_handler?
+    attr_reader highlights: Array[{ end: Integer, color: Integer?, bold: bool, italic: bool }]
+    attr_reader on_submit: input_handler?
+  end
+
+  class Builder
+    # Editable text (multiline enables Enter) bound to a state held outside the render block.
+    # wrap requires multiline. Enter submits single lines; Cmd/Ctrl+Enter submits multiline.
+    # highlights receives nonempty text and an Inline. Emit exactly that text at grapheme boundaries.
+    def input: (State[String] state, ?placeholder: String, ?multiline: bool, ?style: Style?, ?wrap: bool, ?read_only: bool,
+                ?on_change: input_handler?, ?on_submit: input_handler?, ?highlights: highlighter?,
+                ?visible_lines: Integer?, ?line_numbers: bool, ?focus_key: focus_key?) -> Input
+  end
+end

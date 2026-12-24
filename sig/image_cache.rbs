@@ -1,0 +1,17 @@
+module GPUI
+  class ImageCache < Data
+    attr_reader key: String | ImageProvider
+    attr_reader capacity: Integer?
+    attr_reader store: ImageStore?
+    attr_reader generation: Integer
+    attr_reader child: Layout
+  end
+
+  class Builder
+    # Retain native images for this subtree. Use a unique key per window.
+    # Increment generation to replace the cache. Keep the asset set bounded.
+    # A bound store reports actual native entries; its default LRU limit is 4096.
+    def image_cache: (String | Symbol key, ?generation: Integer, ?capacity: Integer?, ?store: ImageStore?) { (Builder) -> void } -> ImageCache
+                    | (ImageProvider provider) { (Builder) -> void } -> ImageCache
+  end
+end

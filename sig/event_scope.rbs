@@ -1,0 +1,74 @@
+module GPUI
+  type capture_event = :press | :release | :press_out | :release_out | :key_down | :key_up | :pressure | :pinch | :action
+  type bubble_event = :press | :release | :move | :wheel | :exit | :key_down | :key_up | :modifiers | :pressure | :pinch | :back | :action | :focus_in | :focus_out
+  type scope_button = :left | :right | :middle | :back | :forward
+  # focus_in and focus_out need a focusable scope and cannot be cancelled. A scope removed while it has
+  # focus sends no focus_out.
+  type routed_handler = ^(RoutedEvent) -> void
+
+  class ScopeAction
+    # Custom name with a bounded, immutable UTF-8 JSON object.
+    def self.new: (Symbol name, ?payload: Hash[String, json_value]) -> ScopeAction
+    attr_reader name: Symbol
+    attr_reader payload: Hash[String, json_value]
+    def to_h: () -> { name: Symbol, payload: Hash[String, json_value] }
+  end
+
+  class Desktop
+    # Dispatch on the current window's focused path, after this callback.
+    def dispatch_action: (ScopeAction action) -> void
+  end
+
+  class RoutedEvent
+    attr_reader kind: capture_event | bubble_event
+    attr_reader phase: :capture | :bubble
+    # Window coordinates; back gestures report their start position.
+    attr_reader x: Float?
+    attr_reader y: Float?
+    attr_reader button: scope_button?
+    attr_reader delta_x: Float?
+    attr_reader delta_y: Float?
+    # As in PointerEvent, with the same limits.
+    attr_reader click_count: Integer
+    attr_reader first_mouse: bool
+    attr_reader key: String?
+    # The text the key types, and the fn modifier, as in KeyEvent.
+    attr_reader character: String?
+    attr_reader function: bool
+    attr_reader repeat: bool
+    attr_reader capslock: bool
+    attr_reader shift: bool
+    attr_reader alt: bool
+    attr_reader control: bool
+    attr_reader platform: bool
+    attr_reader pressure: Float?
+    attr_reader delta: Float?
+    attr_reader progress: Float?
+    attr_reader stage: (:zero | :normal | :force | :started | :moved | :ended | :cancelled | :progressed | :committed)?
+    attr_reader action: Symbol?
+    attr_reader payload: Hash[String, json_value]
+    def stop_propagation: () -> void
+    def prevent_default: () -> void
+  end
+
+  class EventScope < Data
+    # True only when the loaded GPUI records debug selectors.
+    def self.debug_selectors?: () -> bool
+    attr_reader key: focus_key
+    attr_reader child: Layout
+    attr_reader handler: routed_handler
+  end
+
+  class Builder
+    # Wrap controls in a unique per-window scope. Capture runs before bubble.
+    # Outside events are raw hit tests, unlike interactive's owned on_release_out.
+    # Bind lowercase unmodified keys to action names. Tab is reserved.
+    # actions: symbols match names; ScopeAction values match both name and payload.
+    def event_scope: (key: focus_key, on_event: routed_handler, ?capture: Array[capture_event],
+                      ?bubble: Array[bubble_event], ?button: scope_button?, ?focusable: bool,
+                      ?key_context: String?, ?in_focus: String?, ?hit_test: :normal | :occlude | :except_scroll,
+                      ?bindings: Hash[String, String | ScopeAction], ?actions: Array[Symbol | ScopeAction]?, ?debug_selector: String?,
+                      ?window_control_area: (:drag | :close | :max | :min)?, ?style: Style?)
+                      { (Builder) -> void } -> EventScope
+  end
+end

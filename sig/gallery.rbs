@@ -1,0 +1,18 @@
+module GPUI
+  # Local PNG/JPEG descriptors. Clear before replacing files at their existing paths.
+  class GalleryCache
+    def initialize: (capacity: Integer) -> void
+    def fetch: (String path) -> Image
+    def size: () -> Integer
+    def clear: () -> void
+    attr_reader hits: Integer
+    attr_reader misses: Integer
+  end
+
+  class Builder
+    # Draw a cached descriptor with optional per-use style.
+    def gallery_image: (Image image, ?style: Style?) -> Image
+    # Local GIF envelope preflight. GPUI decodes frames at render time.
+    def gif: (String path, ?style: Style?, ?fit: image_fit, ?grayscale: bool, ?loading: String?, ?fallback: String?, ?cache: (String | Symbol)?) -> Image
+  end
+end

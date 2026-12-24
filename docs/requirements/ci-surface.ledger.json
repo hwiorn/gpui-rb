@@ -1,0 +1,634 @@
+{
+  "schema_version": 2,
+  "topic": "GPUI-15",
+  "source": ".omnia/sessions/ci-surface-design.md",
+  "requirements": [
+    {
+      "id": "REQ-CIUI-1",
+      "title": "NativeChecks",
+      "source_ref": "docs/requirements/ci-surface.allium#NativeChecks",
+      "origin": "agent_assumed",
+      "level": "L2",
+      "observation": {
+        "given": "A developer using a GPUI checkout or its GitHub workflow",
+        "when": "check a pull request or a main push",
+        "then": "run headless tests signatures and a source build without a release"
+      },
+      "rows": [
+        {
+          "lens": "input_classes",
+          "closure": {
+            "kind": "test",
+            "ref": "test/surface_workflow_test.rb",
+            "cases": [
+              "pull request"
+            ]
+          }
+        },
+        {
+          "lens": "state_order",
+          "closure": {
+            "kind": "test",
+            "ref": "test/surface_workflow_test.rb",
+            "cases": [
+              "source tests"
+            ]
+          }
+        },
+        {
+          "lens": "dependency_failure",
+          "closure": {
+            "kind": "test",
+            "ref": "test/surface_workflow_test.rb",
+            "cases": [
+              "read only"
+            ]
+          }
+        },
+        {
+          "lens": "trust_boundary",
+          "closure": {
+            "kind": "test",
+            "ref": "test/surface_workflow_test.rb",
+            "cases": [
+              "read only"
+            ]
+          }
+        },
+        {
+          "lens": "cost",
+          "closure": {
+            "kind": "accepted_risk",
+            "owner": "GPUI-15",
+            "reason": "Platform checks are deferred to hosted CI, not multiplied on the developer machine."
+          }
+        },
+        {
+          "lens": "observability",
+          "closure": {
+            "kind": "test",
+            "ref": "test/surface_workflow_test.rb"
+          }
+        },
+        {
+          "lens": "reach",
+          "closure": {
+            "kind": "test",
+            "ref": "test/surface_workflow_test.rb",
+            "depth": "entrypoint",
+            "environment": "Headless Ruby 4.0.10, native schema and TestPlatform, production workflow configuration"
+          }
+        }
+      ]
+    },
+    {
+      "id": "REQ-CIUI-2",
+      "title": "NativeCandidates",
+      "source_ref": "docs/requirements/ci-surface.allium#NativeCandidates",
+      "origin": "agent_assumed",
+      "level": "L2",
+      "observation": {
+        "given": "A developer using a GPUI checkout or its GitHub workflow",
+        "when": "build a tag or a manual candidate",
+        "then": "compile verify and combine exactly the supported native packages only on CI"
+      },
+      "rows": [
+        {
+          "lens": "input_classes",
+          "closure": {
+            "kind": "test",
+            "ref": "test/surface_workflow_test.rb",
+            "cases": [
+              "native candidate"
+            ]
+          }
+        },
+        {
+          "lens": "state_order",
+          "closure": {
+            "kind": "test",
+            "ref": "test/surface_workflow_test.rb",
+            "cases": [
+              "verify checksums"
+            ]
+          }
+        },
+        {
+          "lens": "dependency_failure",
+          "closure": {
+            "kind": "test",
+            "ref": "test/surface_workflow_test.rb",
+            "cases": [
+              "reject wrong tag"
+            ]
+          }
+        },
+        {
+          "lens": "trust_boundary",
+          "closure": {
+            "kind": "test",
+            "ref": "test/surface_workflow_test.rb",
+            "cases": [
+              "reject wrong tag"
+            ]
+          }
+        },
+        {
+          "lens": "cost",
+          "closure": {
+            "kind": "accepted_risk",
+            "owner": "GPUI-15",
+            "reason": "Platform checks are deferred to hosted CI, not multiplied on the developer machine."
+          }
+        },
+        {
+          "lens": "observability",
+          "closure": {
+            "kind": "test",
+            "ref": "test/surface_workflow_test.rb"
+          }
+        },
+        {
+          "lens": "reach",
+          "closure": {
+            "kind": "test",
+            "ref": "test/surface_workflow_test.rb",
+            "depth": "entrypoint",
+            "environment": "Headless Ruby 4.0.10, native schema and TestPlatform, production workflow configuration"
+          }
+        }
+      ]
+    },
+    {
+      "id": "REQ-CIUI-3",
+      "title": "NativeDimensions",
+      "source_ref": "docs/requirements/ci-surface.allium#NativeDimensions",
+      "origin": "agent_assumed",
+      "level": "L2",
+      "observation": {
+        "given": "A developer using a GPUI checkout or its GitHub workflow",
+        "when": "size and position a nested view",
+        "then": "resolve percentages margins edges flex basis shrink and inherited typography"
+      },
+      "rows": [
+        {
+          "lens": "input_classes",
+          "closure": {
+            "kind": "test",
+            "ref": "test/surface_geometry_test.rb",
+            "cases": [
+              "relative size"
+            ]
+          }
+        },
+        {
+          "lens": "state_order",
+          "closure": {
+            "kind": "test",
+            "ref": "test/surface_geometry_test.rb",
+            "cases": [
+              "flex shrink"
+            ]
+          }
+        },
+        {
+          "lens": "dependency_failure",
+          "closure": {
+            "kind": "test",
+            "ref": "test/surface_geometry_test.rb",
+            "cases": [
+              "invalid lengths"
+            ]
+          }
+        },
+        {
+          "lens": "trust_boundary",
+          "closure": {
+            "kind": "test",
+            "ref": "test/surface_geometry_test.rb",
+            "cases": [
+              "invalid lengths"
+            ]
+          }
+        },
+        {
+          "lens": "cost",
+          "closure": {
+            "kind": "accepted_risk",
+            "owner": "GPUI-15",
+            "reason": "Platform checks are deferred to hosted CI, not multiplied on the developer machine."
+          }
+        },
+        {
+          "lens": "observability",
+          "closure": {
+            "kind": "test",
+            "ref": "test/surface_geometry_test.rb"
+          }
+        },
+        {
+          "lens": "reach",
+          "closure": {
+            "kind": "test",
+            "ref": "test/surface_geometry_test.rb",
+            "depth": "entrypoint",
+            "environment": "Headless Ruby 4.0.10, native schema and TestPlatform, production workflow configuration"
+          }
+        }
+      ]
+    },
+    {
+      "id": "REQ-CIUI-4",
+      "title": "NativeGrid",
+      "source_ref": "docs/requirements/ci-surface.allium#NativeGrid",
+      "origin": "agent_assumed",
+      "level": "L2",
+      "observation": {
+        "given": "A developer using a GPUI checkout or its GitHub workflow",
+        "when": "place a grid child and align the parent",
+        "then": "apply grid row and column placement spans and parent alignment"
+      },
+      "rows": [
+        {
+          "lens": "input_classes",
+          "closure": {
+            "kind": "test",
+            "ref": "test/surface_grid_test.rb",
+            "cases": [
+              "grid rows"
+            ]
+          }
+        },
+        {
+          "lens": "state_order",
+          "closure": {
+            "kind": "test",
+            "ref": "test/surface_grid_test.rb",
+            "cases": [
+              "column span"
+            ]
+          }
+        },
+        {
+          "lens": "dependency_failure",
+          "closure": {
+            "kind": "test",
+            "ref": "test/surface_grid_test.rb",
+            "cases": [
+              "invalid placement"
+            ]
+          }
+        },
+        {
+          "lens": "trust_boundary",
+          "closure": {
+            "kind": "test",
+            "ref": "test/surface_grid_test.rb",
+            "cases": [
+              "invalid placement"
+            ]
+          }
+        },
+        {
+          "lens": "cost",
+          "closure": {
+            "kind": "accepted_risk",
+            "owner": "GPUI-15",
+            "reason": "Platform checks are deferred to hosted CI, not multiplied on the developer machine."
+          }
+        },
+        {
+          "lens": "observability",
+          "closure": {
+            "kind": "test",
+            "ref": "test/surface_grid_test.rb"
+          }
+        },
+        {
+          "lens": "reach",
+          "closure": {
+            "kind": "test",
+            "ref": "test/surface_grid_test.rb",
+            "depth": "entrypoint",
+            "environment": "Headless Ruby 4.0.10, native schema and TestPlatform, production workflow configuration"
+          }
+        }
+      ]
+    },
+    {
+      "id": "REQ-CIUI-5",
+      "title": "NativeBrush",
+      "source_ref": "docs/requirements/ci-surface.allium#NativeBrush",
+      "origin": "agent_assumed",
+      "level": "L2",
+      "observation": {
+        "given": "A developer using a GPUI checkout or its GitHub workflow",
+        "when": "style an element and change its visual state",
+        "then": "paint native gradient pattern translucent color shadow and hover refinements"
+      },
+      "rows": [
+        {
+          "lens": "input_classes",
+          "closure": {
+            "kind": "test",
+            "ref": "test/surface_brush_test.rb",
+            "cases": [
+              "gradient background"
+            ]
+          }
+        },
+        {
+          "lens": "state_order",
+          "closure": {
+            "kind": "test",
+            "ref": "test/surface_brush_test.rb",
+            "cases": [
+              "hover style"
+            ]
+          }
+        },
+        {
+          "lens": "dependency_failure",
+          "closure": {
+            "kind": "test",
+            "ref": "test/surface_brush_test.rb",
+            "cases": [
+              "invalid alpha"
+            ]
+          }
+        },
+        {
+          "lens": "trust_boundary",
+          "closure": {
+            "kind": "test",
+            "ref": "test/surface_brush_test.rb",
+            "cases": [
+              "invalid alpha"
+            ]
+          }
+        },
+        {
+          "lens": "cost",
+          "closure": {
+            "kind": "accepted_risk",
+            "owner": "GPUI-15",
+            "reason": "Platform checks are deferred to hosted CI, not multiplied on the developer machine."
+          }
+        },
+        {
+          "lens": "observability",
+          "closure": {
+            "kind": "test",
+            "ref": "test/surface_brush_test.rb"
+          }
+        },
+        {
+          "lens": "reach",
+          "closure": {
+            "kind": "test",
+            "ref": "test/surface_brush_test.rb",
+            "depth": "entrypoint",
+            "environment": "Headless Ruby 4.0.10, native schema and TestPlatform, production workflow configuration"
+          }
+        }
+      ]
+    },
+    {
+      "id": "REQ-CIUI-6",
+      "title": "NativeCard",
+      "source_ref": "docs/requirements/ci-surface.allium#NativeCard",
+      "origin": "agent_assumed",
+      "level": "L2",
+      "observation": {
+        "given": "A developer using a GPUI checkout or its GitHub workflow",
+        "when": "interact with an inner control in a clickable view",
+        "then": "preserve distinct parent and child actions with typed rich hints"
+      },
+      "rows": [
+        {
+          "lens": "input_classes",
+          "closure": {
+            "kind": "test",
+            "ref": "test/surface_card_test.rb",
+            "cases": [
+              "nested button"
+            ]
+          }
+        },
+        {
+          "lens": "state_order",
+          "closure": {
+            "kind": "test",
+            "ref": "test/surface_card_test.rb",
+            "cases": [
+              "hover hint"
+            ]
+          }
+        },
+        {
+          "lens": "dependency_failure",
+          "closure": {
+            "kind": "test",
+            "ref": "test/surface_card_test.rb",
+            "cases": [
+              "retired action"
+            ]
+          }
+        },
+        {
+          "lens": "trust_boundary",
+          "closure": {
+            "kind": "test",
+            "ref": "test/surface_card_test.rb",
+            "cases": [
+              "retired action"
+            ]
+          }
+        },
+        {
+          "lens": "cost",
+          "closure": {
+            "kind": "accepted_risk",
+            "owner": "GPUI-15",
+            "reason": "Platform checks are deferred to hosted CI, not multiplied on the developer machine."
+          }
+        },
+        {
+          "lens": "observability",
+          "closure": {
+            "kind": "test",
+            "ref": "test/surface_card_test.rb"
+          }
+        },
+        {
+          "lens": "reach",
+          "closure": {
+            "kind": "test",
+            "ref": "test/surface_card_test.rb",
+            "depth": "entrypoint",
+            "environment": "Headless Ruby 4.0.10, native schema and TestPlatform, production workflow configuration"
+          }
+        }
+      ]
+    },
+    {
+      "id": "REQ-CIUI-7",
+      "title": "NativePath",
+      "source_ref": "docs/requirements/ci-surface.allium#NativePath",
+      "origin": "agent_assumed",
+      "level": "L2",
+      "observation": {
+        "given": "A developer using a GPUI checkout or its GitHub workflow",
+        "when": "draw a shaped outline with a continuous dash",
+        "then": "render typed reusable curves arcs and paths using native geometry"
+      },
+      "rows": [
+        {
+          "lens": "input_classes",
+          "closure": {
+            "kind": "test",
+            "ref": "test/surface_path_test.rb",
+            "cases": [
+              "closed path"
+            ]
+          }
+        },
+        {
+          "lens": "state_order",
+          "closure": {
+            "kind": "test",
+            "ref": "test/surface_path_test.rb",
+            "cases": [
+              "continuous dash"
+            ]
+          }
+        },
+        {
+          "lens": "dependency_failure",
+          "closure": {
+            "kind": "test",
+            "ref": "test/surface_path_test.rb",
+            "cases": [
+              "invalid radius"
+            ]
+          }
+        },
+        {
+          "lens": "trust_boundary",
+          "closure": {
+            "kind": "test",
+            "ref": "test/surface_path_test.rb",
+            "cases": [
+              "invalid radius"
+            ]
+          }
+        },
+        {
+          "lens": "cost",
+          "closure": {
+            "kind": "accepted_risk",
+            "owner": "GPUI-15",
+            "reason": "Platform checks are deferred to hosted CI, not multiplied on the developer machine."
+          }
+        },
+        {
+          "lens": "observability",
+          "closure": {
+            "kind": "test",
+            "ref": "test/surface_path_test.rb"
+          }
+        },
+        {
+          "lens": "reach",
+          "closure": {
+            "kind": "test",
+            "ref": "test/surface_path_test.rb",
+            "depth": "entrypoint",
+            "environment": "Headless Ruby 4.0.10, native schema and TestPlatform, production workflow configuration"
+          }
+        }
+      ]
+    },
+    {
+      "id": "REQ-CIUI-8",
+      "title": "NativeCaption",
+      "source_ref": "docs/requirements/ci-surface.allium#NativeCaption",
+      "origin": "agent_assumed",
+      "level": "L2",
+      "observation": {
+        "given": "A developer using a GPUI checkout or its GitHub workflow",
+        "when": "paint text inside a compact cell",
+        "then": "clip and align labels and preserve per shape alpha"
+      },
+      "rows": [
+        {
+          "lens": "input_classes",
+          "closure": {
+            "kind": "test",
+            "ref": "test/surface_caption_test.rb",
+            "cases": [
+              "clipped label"
+            ]
+          }
+        },
+        {
+          "lens": "state_order",
+          "closure": {
+            "kind": "test",
+            "ref": "test/surface_caption_test.rb",
+            "cases": [
+              "right alignment"
+            ]
+          }
+        },
+        {
+          "lens": "dependency_failure",
+          "closure": {
+            "kind": "test",
+            "ref": "test/surface_caption_test.rb",
+            "cases": [
+              "invalid opacity"
+            ]
+          }
+        },
+        {
+          "lens": "trust_boundary",
+          "closure": {
+            "kind": "test",
+            "ref": "test/surface_caption_test.rb",
+            "cases": [
+              "invalid opacity"
+            ]
+          }
+        },
+        {
+          "lens": "cost",
+          "closure": {
+            "kind": "accepted_risk",
+            "owner": "GPUI-15",
+            "reason": "Platform checks are deferred to hosted CI, not multiplied on the developer machine."
+          }
+        },
+        {
+          "lens": "observability",
+          "closure": {
+            "kind": "test",
+            "ref": "test/surface_caption_test.rb"
+          }
+        },
+        {
+          "lens": "reach",
+          "closure": {
+            "kind": "test",
+            "ref": "test/surface_caption_test.rb",
+            "depth": "entrypoint",
+            "environment": "Headless Ruby 4.0.10, native schema and TestPlatform, production workflow configuration"
+          }
+        }
+      ]
+    }
+  ],
+  "contracts": [
+    "docs/requirements/ci-surface.allium"
+  ]
+}

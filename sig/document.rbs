@@ -1,0 +1,32 @@
+module GPUI
+  class Document < State[String]
+    # Read one regular UTF-8 text file (up to 1 MiB; no symlinks).
+    def self.import: (path: String) -> Document
+    # Create a new UTF-8 file only. Returns bytes written; does not mark clean.
+    def export_copy: (path: String) -> Integer
+    def initialize: (name: String, ?text: String) -> void
+    attr_reader name: String
+    attr_accessor text: String
+    def dirty?: () -> bool
+    def line_count: () -> Integer
+    def undo?: () -> bool
+    def redo?: () -> bool
+    def undo: () -> bool
+    def redo: () -> bool
+    # Set the clean baseline without touching the filesystem.
+    def save: () -> String
+    # Literal, case-sensitive match; offsets count grapheme clusters.
+    def find: (String query) -> Range[Integer]?
+    def find_next: () -> Range[Integer]?
+    # Find the preceding whole-grapheme match, wrapping at the beginning.
+    def find_previous: () -> Range[Integer]?
+    # Move to a one-based line and grapheme column. Returns a collapsed selection.
+    def go_to: (line: Integer, ?column: Integer) -> Range[Integer]
+    def selection: () -> Range[Integer]?
+    # Changes on each explicit search, even a miss or a wrap to the same match.
+    def search_revision: () -> Integer
+    def replace: (String replacement) -> bool
+    def replace_all: (String query, String replacement) -> Integer
+    def byte_selection: () -> Array[Integer]?
+  end
+end

@@ -1,0 +1,112 @@
+module GPUI
+  type live_easing = ^(Float) -> transition_value
+  type motion_curve = :linear | :quadratic | :ease_in_out | :ease_out_quint | :heartbeat | :bounce | :pulsating | Array[transition_value] | live_easing
+  type motion_playback = :once | :repeat | :synced
+  type spring_playback = :running | :paused | :stopped | :completed | :cancelled
+
+  class Animation
+    # Native timing. Use duration_ms 1..60000, either max_fps 1..240 or steps 1..4096.
+    def initialize: (duration_ms: Integer, ?easing: motion_curve, ?playback: motion_playback, ?max_fps: transition_value?, ?steps: Integer?) -> void
+    # Sample a curve once at 2..257 evenly spaced points. Values may overshoot within -4..4.
+    def self.sample: (?count: Integer) { (Float) -> transition_value } -> Array[transition_value]
+    def self.live_easing?: (Object? curve) -> bool
+    # Evaluate a live curve at normalized progress. The result must be finite and within -4..4.
+    def self.evaluate: (live_easing curve, transition_value progress) -> Float
+    def to_h: () -> { duration_ms: Integer, easing: motion_curve, playback: motion_playback, max_fps: transition_value?, steps: Integer? }
+    attr_reader duration_ms: Integer
+    attr_reader easing: motion_curve
+    attr_reader playback: motion_playback
+    attr_reader max_fps: transition_value?
+    attr_reader steps: Integer?
+    def repeat: () -> Animation
+    def repeat_synced: () -> Animation
+    # A callable receives each native sample, after stepping. No eager sampling.
+    def with_easing: (motion_curve easing) -> Animation
+                   | () { (Float) -> transition_value } -> Animation
+    def with_max_fps: (transition_value? max_fps) -> Animation
+    def with_steps: (Integer? steps) -> Animation
+  end
+
+  class SpringTiming < Data
+    attr_reader target: transition_value
+    attr_reader initial: transition_value?
+    attr_reader stiffness: transition_value
+    attr_reader damping: transition_value
+    attr_reader mass: transition_value
+    attr_reader epsilon: transition_value
+    attr_reader playback: spring_playback
+  end
+
+  # The static layout is immutable. Return a Style to apply to its animated wrapper.
+  class MotionElement < Data
+    attr_reader content: Layout
+    attr_reader segment: Integer
+    attr_reader progress: Float
+    attr_reader position: Float
+  end
+
+  # A read-only rendering scope. Native progress can overshoot either endpoint.
+  # Up to 64 visual elements, 8 nested groups and 64 KiB of encoded data per frame.
+  class MotionFrame
+    attr_reader segment: Integer
+    attr_reader progress: Float
+    attr_reader position: Float
+    def text: (String content, ?size: Integer, ?weight: weight, ?style: Style?) -> void
+    def canvas: (width: coord, height: coord) { (Drawing) -> void } -> void
+    # Only the currently visible frame owns the action. Update state inside the action, not during render.
+    def button: (String label, ?style: Style?, ?disabled: bool, ?focus_key: focus_key?) { (ClickEvent) -> void } -> void
+              | (String label, ?style: Style?, ?disabled: bool, ?focus_key: focus_key?) { () -> void } -> void
+    # Insert one or more lazy-compatible elements into the current group. This Builder expires on block exit.
+    # Supports div, measured_canvas, interactive, button, text, images, SVG and row/column/grid layouts.
+    def content: () { (Builder) -> void } -> void
+    def row: (?gap: Integer, ?style: Style?) { (MotionFrame) -> void } -> void
+    def column: (?gap: Integer, ?style: Style?) { (MotionFrame) -> void } -> void
+  end
+
+  # Build a new subtree once per animation construction, before any native samples.
+  # Call child.mount(body) once to keep the original, or omit it and emit only its replacement.
+  def self.map_element: () { (MotionChild, Builder) -> void } -> MotionTransform
+
+  class MotionTransform
+  end
+
+  class MotionChild
+    # The original frozen layout. Both methods expire when the mapping block exits.
+    def content: () -> Layout
+    # Insert in this map's root, a nested layout or a non-clickable div, at the current cursor.
+    def mount: (Builder builder) -> void
+  end
+
+  type motion_renderer = ^(MotionFrame) -> void
+  type motion_mapper = ^(MotionElement) -> Style
+  type motion_map = Style | motion_mapper | MotionTransform
+
+  class Motion < Data
+    attr_reader key: String
+    attr_reader plan: Animation | Array[Animation] | SpringTiming
+    attr_reader frames: Array[Style]
+    attr_reader map_element: (Style | motion_mapper)?
+    attr_reader render_frame: motion_renderer?
+    attr_reader child: Layout
+  end
+
+  class Builder
+    # Keyframes share matching geometry, padding, radius, opacity, border, background and/or text color.
+    # GPUI.map_element transforms the actual child once. A Style applies before interpolation.
+    # A plain Proc returns a Style for each native sample after interpolation.
+    # render_frame runs lazily with the observed native sample. It can replace or follow static content.
+    def with_animation: (key: String, animation: Animation, from: Style, to: Style, ?map_element: motion_map?) { (Builder) -> void } -> Motion
+                      | (key: String, animation: Animation, map_element: motion_mapper) { (Builder) -> void } -> Motion
+                      | (key: String, animation: Animation, render_frame: motion_renderer, ?map_element: motion_map?) ?{ (Builder) -> void } -> Motion
+                      | (key: String, animation: Animation, from: Style, to: Style, render_frame: motion_renderer, ?map_element: motion_map?) ?{ (Builder) -> void } -> Motion
+    # Supply 1..32 animations and one more frame than animations. Only the final timing may repeat.
+    def with_animations: (key: String, animations: Array[Animation], frames: Array[Style], ?map_element: motion_map?) { (Builder) -> void } -> Motion
+                       | (key: String, animations: Array[Animation], map_element: motion_mapper) { (Builder) -> void } -> Motion
+                       | (key: String, animations: Array[Animation], render_frame: motion_renderer, ?frames: Array[Style], ?map_element: motion_map?) ?{ (Builder) -> void } -> Motion
+    # A target is a fractional index into 2..33 frames. Reuse the key to preserve velocity.
+    # Stiffness 1..2000, damping 0.1..100, mass 0.1..10, epsilon 0.0001..0.25.
+    def with_spring: (key: String, frames: Array[Style], target: transition_value, ?initial: transition_value?, ?stiffness: transition_value, ?damping: transition_value, ?mass: transition_value, ?epsilon: transition_value, ?playback: spring_playback, ?map_element: motion_map?) { (Builder) -> void } -> Motion
+                   | (key: String, map_element: motion_mapper, target: transition_value, ?initial: transition_value?, ?stiffness: transition_value, ?damping: transition_value, ?mass: transition_value, ?epsilon: transition_value, ?playback: spring_playback) { (Builder) -> void } -> Motion
+                   | (key: String, render_frame: motion_renderer, target: transition_value, ?frames: Array[Style], ?initial: transition_value?, ?stiffness: transition_value, ?damping: transition_value, ?mass: transition_value, ?epsilon: transition_value, ?playback: spring_playback, ?map_element: motion_map?) ?{ (Builder) -> void } -> Motion
+  end
+end

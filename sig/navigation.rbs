@@ -1,0 +1,14 @@
+module GPUI
+  class Navigation
+    def initialize: (Symbol initial, routes: Array[Symbol]) -> void
+    def current: () -> Symbol
+    # Capture at render time; pass to transitions to reject stale callbacks.
+    def revision: () -> Integer
+    def back?: () -> bool
+    def forward?: () -> bool
+    def push: (Symbol route, ?revision: Integer) -> bool
+    def back: (?revision: Integer) -> bool
+    def forward: (?revision: Integer) -> bool
+    def reset: (?revision: Integer) -> bool
+  end
+end

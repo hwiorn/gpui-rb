@@ -1,0 +1,134 @@
+module GPUI
+  # Data is a private, deeply frozen snapshot, not serialized into the native frame.
+  class DragPayload < Data
+    def self.new: (kind: String, data: Hash[String, json_value]) -> DragPayload
+    attr_reader kind: String
+    attr_reader data: Hash[String, json_value]
+  end
+
+  # Matching endpoints use the exact same channel instance and never export the value.
+  class DragChannel[T]
+    def initialize: (?Module type) -> void
+    def accepts?: (T value) -> bool
+  end
+
+  type drag_style[T] = Style | ^(T) -> Style?
+
+  interface _DragVisual
+    include _TooltipContent
+    def interactive: (?on_press: pointer_handler?, ?on_release: pointer_handler?, ?on_release_out: pointer_handler?,
+                      ?on_move: pointer_handler?, ?on_wheel: pointer_handler?, ?on_pressure: pressure_handler?,
+                      ?on_key_down: key_handler?, ?on_key_up: key_handler?, ?focus_key: focus_key?,
+                      ?style: Style) { (_TooltipContent) -> void } -> Interactive
+  end
+
+  # Up to 32 nodes clipped to 320 x 160 logical pixels. Opt into interactive surfaces explicitly.
+  class DragPreview
+    def initialize: (?gap: Integer, ?style: Style?) { (_TooltipContent) -> void } -> void
+                  | (interactive: true, ?gap: Integer, ?style: Style?) { (_DragVisual) -> void } -> void
+    attr_reader interactive: bool
+    attr_reader child: Layout
+  end
+
+  def self.drag_preview: (?gap: Integer, ?style: Style?) { (_TooltipContent) -> void } -> DragPreview
+                       | (interactive: true, ?gap: Integer, ?style: Style?) { (_DragVisual) -> void } -> DragPreview
+
+  # Window-relative position at release, in logical pixels.
+  class DragAuxEvent < Data
+    attr_reader button: :right | :middle | :back | :forward
+    attr_reader x: Float
+    attr_reader y: Float
+    attr_reader click_count: Integer
+    attr_reader shift: bool
+    attr_reader alt: bool
+    attr_reader control: bool
+    attr_reader platform: bool
+  end
+  type drag_aux_event_handler = ^(DragAuxEvent) -> void
+
+  # Export only explicitly chosen absolute paths. No stat or file read is performed.
+  class DragFile < Data
+    def self.new: (path: String, ?directory: bool) -> DragFile
+    attr_reader path: String
+    attr_reader directory: bool
+  end
+
+  # Coordinates are target-relative logical pixels and may lie outside the target.
+  class DragMoveEvent[T = String] < Data
+    attr_reader drag: T
+    def dragged_item: () -> T
+    attr_reader x: Float
+    attr_reader y: Float
+    attr_reader width: Float
+    attr_reader height: Float
+    def inside?: () -> bool
+  end
+
+  type drag_aux_handler = ^(:right | :middle | :back | :forward) -> void
+  type drag_move_handler = ^(DragMoveEvent[String]) -> void
+  type drop_predicate = ^(String) -> bool
+
+  # Evaluated on external handoff only. Return nil to decline the export.
+  type drag_export[T] = Array[DragFile] | ^(T) -> Array[DragFile]?
+
+  class Auxiliary < Data
+    attr_reader child: Layout
+    attr_reader disabled: bool
+    attr_reader on_aux_event: drag_aux_event_handler?
+    attr_reader on_aux_click: drag_aux_handler?
+  end
+
+  class Draggable[T = String] < Data
+    attr_reader payload: T
+    attr_reader preview: (String | DragPreview)?
+    attr_reader child: Layout
+    attr_reader external_drag_payload: drag_export[T]?
+    attr_reader channel: DragChannel[T]?
+    attr_reader on_aux_event: drag_aux_event_handler?
+    attr_reader on_aux_click: drag_aux_handler?
+  end
+
+  class DropTarget[T = String] < Data
+    attr_reader payload_kind: String?
+    attr_reader on_drop: ^(T) -> void
+    attr_reader child: Layout
+    attr_reader can_drop: (^(T) -> bool)?
+    attr_reader on_drag_move: (^(DragMoveEvent[T]) -> void)?
+    attr_reader channel: DragChannel[T]?
+    attr_reader on_aux_event: drag_aux_event_handler?
+    attr_reader on_aux_click: drag_aux_handler?
+    attr_reader drag_over: drag_style[T]?
+    attr_reader group: String?
+    attr_reader group_drag_over: Style?
+  end
+
+  class Builder
+    # Respond to a non-primary click without starting a drag.
+    def auxiliary: (on_aux_click: drag_aux_handler, ?on_aux_event: drag_aux_event_handler?, ?disabled: bool, ?style: Style?) { (Builder) -> void } -> Auxiliary
+                 | (on_aux_event: drag_aux_event_handler, ?disabled: bool, ?style: Style?) { (Builder) -> void } -> Auxiliary
+
+    # Internal payloads never cross windows. Preview labels are bounded to 256 UTF-8 bytes.
+    def draggable: (String payload, ?style: Style?, ?external_drag_payload: drag_export[String]?,
+                    ?on_aux_click: drag_aux_handler?, ?on_aux_event: drag_aux_event_handler?,
+                    ?preview: (String | DragPreview)?) { (Builder) -> void } -> Draggable[String]
+                 | (DragPayload payload, ?style: Style?, ?external_drag_payload: drag_export[DragPayload]?,
+                    ?on_aux_click: drag_aux_handler?, ?on_aux_event: drag_aux_event_handler?,
+                    ?preview: (String | DragPreview)?) { (Builder) -> void } -> Draggable[DragPayload]
+                 | [T] (T payload, channel: DragChannel[T], ?style: Style?,
+                    ?on_aux_click: drag_aux_handler?, ?on_aux_event: drag_aux_event_handler?,
+                    ?preview: (String | DragPreview)?) { (Builder) -> void } -> Draggable[T]
+    # Without a kind or channel only strings match. Predicates and style blocks must be pure.
+    def drop_target: (on_drop: ^(String) -> void, ?style: Style?, ?can_drop: drop_predicate?,
+                      ?on_drag_move: drag_move_handler?, ?on_aux_click: drag_aux_handler?,
+                      ?on_aux_event: drag_aux_event_handler?, ?drag_over: drag_style[String]?, ?group: String?,
+                      ?group_drag_over: Style?) { (Builder) -> void } -> DropTarget[String]
+                   | (payload_kind: String, on_drop: ^(DragPayload) -> void, ?style: Style?,
+                      ?can_drop: (^(DragPayload) -> bool)?, ?on_drag_move: (^(DragMoveEvent[DragPayload]) -> void)?,
+                      ?on_aux_click: drag_aux_handler?, ?on_aux_event: drag_aux_event_handler?,
+                      ?drag_over: drag_style[DragPayload]?, ?group: String?, ?group_drag_over: Style?) { (Builder) -> void } -> DropTarget[DragPayload]
+                   | [T] (channel: DragChannel[T], on_drop: ^(T) -> void, ?style: Style?,
+                      ?can_drop: (^(T) -> bool)?, ?on_drag_move: (^(DragMoveEvent[T]) -> void)?,
+                      ?on_aux_click: drag_aux_handler?, ?on_aux_event: drag_aux_event_handler?,
+                      ?drag_over: drag_style[T]?, ?group: String?, ?group_drag_over: Style?) { (Builder) -> void } -> DropTarget[T]
+  end
+end

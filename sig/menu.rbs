@@ -1,0 +1,22 @@
+module GPUI
+  class Menu
+    # If all menu items for a command are disabled, its shortcut is disabled too.
+    def item: (String title, Symbol command, ?disabled: bool, ?checked: bool) -> self
+    # Undo, redo, cut, copy, paste or select all in the focused text field.
+    def edit: (:undo | :redo | :cut | :copy | :paste | :select_all action, ?String title) -> self
+    def separator: () -> self
+    # The macOS Services submenu.
+    def services: (?String title) -> self
+    def submenu: (String title) { (Menu) -> void } -> self
+  end
+
+  class Commands
+    # Every command with its shortcut, such as "cmd-shift-s", or nil.
+    def shortcuts: () -> Hash[Symbol, String?]
+    # Declare the same menu structure on every window's command registry.
+    def menu: (String title) { (Menu) -> void } -> self
+    # Declare the same dock menu on every window's command registry. Without an active
+    # window the command runs in the front window. Ignored on Linux; Windows is unverified.
+    def dock_menu: () { (Menu) -> void } -> self
+  end
+end

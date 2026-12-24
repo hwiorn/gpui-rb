@@ -1,0 +1,65 @@
+module GPUI
+  type element_phase = :layout | :prepaint | :paint
+  # A copy of GPUI's resolved style at this phase, never a borrowed Rust object.
+  class ComputedStyle < Data
+    attr_reader background: String?
+    attr_reader opacity: Float
+    attr_reader visible: bool
+    attr_reader hovered: bool
+    attr_reader active: bool
+    # The location of this phase's Ruby callback, not a Rust inspector address.
+    attr_reader phase: element_phase
+    attr_reader source_location: [String, Integer]?
+    attr_reader color: String
+    attr_reader font: String
+    attr_reader font_size: Float
+    attr_reader text_align: text_alignment
+    attr_reader decoration: (:underline | :strikethrough)?
+    attr_reader truncate: bool
+    attr_reader line_clamp: Integer?
+    attr_reader border: String?
+    attr_reader border_width: Float
+    attr_reader radius: Float
+    attr_reader padding_x: Float?
+    attr_reader padding_y: Float?
+    attr_reader overflow: :visible | :hidden
+    # Absolute style constraints in logical pixels. Use frame.bounds for measured geometry.
+    attr_reader width: Float?
+    attr_reader height: Float?
+    attr_reader min_width: Float?
+    attr_reader min_height: Float?
+    attr_reader max_width: Float?
+    attr_reader max_height: Float?
+    attr_reader left: Float?
+    attr_reader top: Float?
+    attr_reader grow: Float
+  end
+
+  class ElementFrame < Data
+    attr_reader bounds: PaintBounds
+    attr_reader style: ComputedStyle
+    def source_location: () -> [String, Integer]?
+  end
+
+  class Interactivity[T]
+    # Layout may return [width, height] in logical pixels, or nil to keep the style size.
+    def initialize: (?request_layout: (^(ComputedStyle) -> [Numeric, Numeric]?)?, prepaint: ^(ElementFrame) -> T) { (Drawing, ElementFrame, T) -> void } -> void
+                  | (?request_layout: (^(ComputedStyle) -> [Numeric, Numeric]?)?) { (Drawing, ElementFrame, nil) -> void } -> void
+    # The paint block by default; absent callbacks have no location.
+    def source_location: (?element_phase phase) -> [String, Integer]?
+    def request_layout: (ComputedStyle) -> [Float, Float]?
+    def prepaint: (ElementFrame) -> T?
+    def paint: (Drawing, ElementFrame, T?) -> void
+  end
+
+  class CustomElement < Data
+    attr_reader key: focus_key
+    attr_reader interactivity: Interactivity[untyped]
+    attr_reader style: Style
+  end
+
+  class Builder
+    # Render a reusable native leaf with independent layout, prepaint and paint phases.
+    def custom_element: [T] (key: focus_key, interactivity: Interactivity[T], ?style: Style?) -> CustomElement
+  end
+end

@@ -1,0 +1,7 @@
+module GPUI
+  class Builder
+    # Drag or use arrows, Home and End. Reports changes after updating the bound state.
+    def slider: (String label, State[Integer] value, min: Integer, max: Integer, ?step: Integer,
+                 ?width: Integer, ?disabled: bool, ?accent: String, ?focus_key: focus_key?) ?{ (Integer) -> void } -> Layout
+  end
+end

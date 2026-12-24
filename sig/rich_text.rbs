@@ -1,0 +1,32 @@
+module GPUI
+  class Span < Data
+    attr_reader content: String
+    attr_reader color: Integer?
+    attr_reader weight: weight
+    attr_reader italic: bool
+    attr_reader font: String?
+    attr_reader background: Integer?
+  end
+
+  class Inline
+    # Exclusive UTF-8 byte ranges on the assembled paragraph. Ordered within each layer.
+    def run: (Range[Integer] range, ?color: String?, ?background: String?, ?weight: weight?, ?italic: bool?, ?font: String?) -> void
+    def highlight: (Range[Integer] range, ?color: String?, ?background: String?, ?weight: weight?, ?italic: bool?) -> void
+    def font_family: (Range[Integer] range, String family) -> void
+
+    # Append an inline span. Color is optional #RRGGBB. The defaults, :normal and false, keep an
+    # inherited weight or slant; they cannot undo one.
+    def span: (String content, ?color: String?, ?weight: weight, ?italic: bool, ?font: String?, ?background: String?) -> void
+  end
+
+  class RichText < Data
+    attr_reader spans: Array[Span]
+    attr_reader size: Integer
+    attr_reader style: Style
+  end
+
+  class Builder
+    # One paragraph with up to 4096 spans and 256 KiB of text.
+    def rich_text: (?size: Integer, ?style: Style?, ?mode: :highlights | :default | :runs) { (Inline) -> void } -> RichText
+  end
+end

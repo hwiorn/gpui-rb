@@ -1,0 +1,42 @@
+module GPUI
+  class ImageEntry < Data
+    attr_reader path: String
+    attr_reader status: :loading | :ready | :failed
+    attr_reader error: String?
+    # Owned, immutable first-frame BGRA for explicitly loaded entries.
+    attr_reader pixels: CachePixels?
+  end
+
+  class ImageStoreSnapshot < Data
+    attr_reader length: Integer
+    attr_reader empty: bool
+    attr_reader entries: Hash[String, ImageEntry]
+    def empty?: () -> bool
+  end
+
+  class ImageCacheItem
+    # Enqueue the same validated local image load as ImageStore#load.
+    def initialize: (ImageStore store, image_asset_source path) -> void
+    attr_reader path: String
+    # Peek at the most recent observation without subscribing the view.
+    def get: () -> ImageEntry?
+    # Subscribe the rendering view to changes; never fabricates a cache hit.
+    def use_image: () -> ImageEntry?
+  end
+
+  # Mount once in image_cache(store: ...). Native results arrive after layout.
+  class ImageStore
+    def initialize: () -> void
+    def load: (image_asset_source path) -> ImageCacheItem
+    def snapshot: () -> ImageStoreSnapshot?
+    # Look up by local path, ImageAsset or the exact path from a snapshot.
+    def []: (image_asset_source path) -> ImageEntry?
+    def length: () -> Integer?
+    def empty?: () -> bool?
+    # Remove a scoped entry without resolving the source again.
+    def remove: (image_asset_source path) -> void
+    def clear: () -> void
+    # File assets only: this affects other windows. For memory use remove(ImageAsset).
+    def remove_asset: (String path) -> void
+  end
+end

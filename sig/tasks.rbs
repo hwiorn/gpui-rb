@@ -1,0 +1,29 @@
+module GPUI
+  # Only available in on_open and window event callbacks.
+  def self.tasks: () -> Tasks
+
+  class Task
+    # Stop future delivery. Does not forcibly terminate work already in flight.
+    def cancel: () -> void
+    def cancelled?: () -> bool
+  end
+
+  class Work[T] < Task
+    def on_success: () { (T) -> void } -> self
+    def on_error: () { (Exception) -> void } -> self
+  end
+
+  type easing = :linear | :ease_in | :ease_out | :ease_in_out
+
+  class Tasks
+    # Seconds. Replaces any active animation on this state in this window.
+    def animate: (State[Integer] state, to: Integer, duration: Integer | Float, ?easing: easing) -> Task
+               | (State[Float] state, to: Float, duration: Integer | Float, ?easing: easing) -> Task
+    # Seconds on the monotonic clock. Zero schedules the next update.
+    def after: (Integer | Float seconds) { () -> void } -> Task
+    # Positive seconds. Missed intervals are coalesced.
+    def every: (Integer | Float seconds) { () -> void } -> Task
+    # Perform blocking work on a Ruby worker. Update state only inside completion callbacks.
+    def async: [T] () { () -> T } -> Work[T]
+  end
+end

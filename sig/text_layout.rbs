@@ -1,0 +1,47 @@
+module GPUI
+  class TextLayout < Data
+    attr_reader id: String
+    attr_reader content: String
+  end
+
+  class TextLine < Data
+    attr_reader length: Integer
+    attr_reader width: Float
+    attr_reader ascent: Float
+    attr_reader descent: Float
+    attr_reader font_size: Float
+    # Native [run, glyph] pairs and [font id, glyphs] in paint order.
+    attr_reader wrap_boundaries: Array[[Integer, Integer]]
+    # Each glyph: line-local byte index, x, y, glyph id, emoji.
+    attr_reader runs: Array[[Integer, Array[[Integer, Float, Float, Integer, bool]]]]
+  end
+
+  class TextMetrics < Data
+    # Direct native queries during this layout callback only. TextLine values are owned snapshots.
+    def line_layouts: () -> Array[TextLine]
+    def line_layout_for_index: (Integer byte_index) -> TextLine?
+    def position_for_index: (Integer byte_index) -> [Float, Float]?
+    def index_for_position: (coord x, coord y) -> [Integer, bool]
+
+    # Window coordinates: left, top, width, height in logical pixels.
+    attr_reader bounds: [Float, Float, Float, Float]
+    attr_reader line_height: Float
+    attr_reader length: Integer
+    attr_reader text: String
+    attr_reader wrapped_text: String
+    # Logical lines: byte length, width, ascent, descent and wrap count.
+    attr_reader lines: Array[[Integer, Float, Float, Float, Integer]]
+    attr_reader positions: Array[[Float, Float]?]
+    attr_reader line_indices: Array[Integer?]
+    # Byte index and whether the hit was exact (otherwise nearest).
+    attr_reader hits: Array[[Integer, bool]]
+  end
+
+  class Builder
+    # Measure the rendered runs themselves, preserving fonts and highlights. Byte indices and span ends must be grapheme boundaries.
+    def rich_text_layout: (id: String, on_layout: ^(TextMetrics) -> void, ?size: Integer, ?style: Style?, ?mode: :highlights | :default | :runs, ?paint: :both | :foreground | :background | :none, ?indices: Array[Integer], ?points: Array[[coord, coord]]) { (Inline line) -> void } -> TextLayout
+
+    # Grapheme-aligned UTF-8 byte indices, window-space point probes, and [start, exclusive end, background] highlights.
+    def text_layout: (String content, id: String, ?size: Integer, ?style: Style?, ?paint: :both | :foreground | :background | :none, ?indices: Array[Integer], ?points: Array[[coord, coord]], ?highlights: Array[[Integer, Integer, String]]) { (TextMetrics report) -> void } -> TextLayout
+  end
+end

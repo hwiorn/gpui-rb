@@ -1,0 +1,510 @@
+{
+  "gpui_revision": "6aa42c98805f7eddafad72376316d0c75cbb0975",
+  "awesome_revision": "9795d9fcf7aca1bb4a30ee4f7e766eccbeba4491",
+  "official": [
+    {
+      "name": "a11y",
+      "summary": "Change a counter and toggle a switch",
+      "scope": "Native spin and switch semantics; the task list uses plain text.",
+      "upstream": "a11y.rs",
+      "sha256": "3ab0d9d77ba55503c4ed4389d2c8cb2bcb9d1c9da948929fac18a22461889e1c",
+      "group": "controls",
+      "test": "test_a11y_counter_switch_and_tasks"
+    },
+    {
+      "name": "active_state_bug",
+      "summary": "Press and release the same button repeatedly",
+      "scope": "Checks activation and pressed styling, not a claim to reproduce an engine bug.",
+      "upstream": "active_state_bug.rs",
+      "sha256": "b21fa865264e3a28500ac4a89358b869dfb45c8f809d0bc95628b1bdfda53c81",
+      "group": "controls",
+      "test": "test_active_state_releases_twice"
+    },
+    {
+      "name": "anchor",
+      "summary": "Hover or click eight corner and edge targets",
+      "scope": "Anchored layers use local coordinates and window snapping.",
+      "upstream": "anchor.rs",
+      "sha256": "9071ad858c9192dc8c2bf601a31ffdf8b58822158fbba7e81b09b2c69033f738",
+      "group": "controls",
+      "test": "test_anchor_changes_edges"
+    },
+    {
+      "name": "animation",
+      "summary": "Retarget a spring and drag its damping control",
+      "scope": "Native position, width and color springs, eased opacity and a bouncing SVG. Release outside to finish dragging.",
+      "upstream": "animation.rs",
+      "sha256": "cd1a970f07750a9d7b9f00911ee097cbfc6115d22a93cca0b57f1789e75721a3",
+      "group": "paint",
+      "test": "test_animation"
+    },
+    {
+      "name": "data_table",
+      "summary": "Browse 10,000 rows of simulated quotes",
+      "scope": "24 columns and a draggable position slider, not an overlay scrollbar.",
+      "upstream": "data_table.rs",
+      "sha256": "5cc58bd65132e60c11e0790bef3fa53172efc0c2ccc5d2827fcf9b4ad79b66e5",
+      "group": "data",
+      "test": "test_data_table"
+    },
+    {
+      "name": "drag_drop",
+      "summary": "Drag a colored item to a receiving area",
+      "scope": "Uses a typed application payload, not an OS file drag.",
+      "upstream": "drag_drop.rs",
+      "sha256": "69aef86ba40efe3a01fcfb9ef247ac9b44e68721f2d5611199c1f6002889ebc0",
+      "group": "events",
+      "test": "test_drag_drop"
+    },
+    {
+      "name": "focus_visible",
+      "summary": "Compare pointer and keyboard focus borders",
+      "scope": "Use Tab, Shift-Tab and click to move between controls.",
+      "upstream": "focus_visible.rs",
+      "sha256": "5d90cdb27b868497ef45ced3dfb063ea3a3de5b07f4cb03681852743de9d3983",
+      "group": "controls",
+      "test": "test_focus_feedback"
+    },
+    {
+      "name": "gif_viewer",
+      "summary": "Switch between an animated image and a still",
+      "scope": "Local artwork; animation depends on native frame timing.",
+      "upstream": "gif_viewer.rs",
+      "sha256": "51320d530c6c72d55fd8d1a40f59a7680e84c63d49821f520c8417322f1da045",
+      "group": "media",
+      "test": "test_gif_viewer"
+    },
+    {
+      "name": "gradient",
+      "summary": "Compare gradient angles, stops and interpolation",
+      "scope": "Includes sRGB, Oklab and a filled trapezoid.",
+      "upstream": "gradient.rs",
+      "sha256": "e18068d228a049a9a1b80a843da9ce48f2791e3c8f906aedd30567bea2881a65",
+      "group": "paint",
+      "test": "test_gradient"
+    },
+    {
+      "name": "grid_layout",
+      "summary": "Resize a responsive page across its breakpoint",
+      "scope": "Uses a 400-pixel breakpoint and proportional flex regions.",
+      "upstream": "grid_layout.rs",
+      "sha256": "e6360ae9528207ecb94d50b7dc8f75b006ab5da22295116f0485f7c2d16b97c3",
+      "group": "data",
+      "test": "test_grid_layout"
+    },
+    {
+      "name": "hello_world",
+      "summary": "Draw a greeting and color swatches",
+      "scope": "Static, minimal first window.",
+      "upstream": "hello_world.rs",
+      "sha256": "77c297abc247ac444483944a4517eccfddccf01a3e2c4a260b022f4609075872",
+      "group": "events",
+      "test": "test_hello_world"
+    },
+    {
+      "name": "image",
+      "summary": "Inspect image sizes and EXIF orientation",
+      "scope": "Uses bundled files in place of HTTP sources. File → Quit closes the window.",
+      "upstream": "image/image.rs",
+      "sha256": "ea7dad1479bfafeec4d134e92e9adc227d9d0913906796e86674530b40e3443e",
+      "group": "media",
+      "test": "test_image"
+    },
+    {
+      "name": "image_gallery",
+      "summary": "Page through two galleries with separate caches",
+      "scope": "GPUI retains images by generation; counters describe the Ruby descriptor cache. File → Quit closes the window.",
+      "upstream": "image_gallery.rs",
+      "sha256": "b8b1eca5241b99bf8a835d3452f15163982b144fcb11032134dd24eff4acf889",
+      "group": "media",
+      "test": "test_image_gallery"
+    },
+    {
+      "name": "image_loading",
+      "summary": "Retry a single image or reset all four",
+      "scope": "Separate timers pulse the delayed and failed slots. Finish now ends both waits. No network requests.",
+      "upstream": "image_loading.rs",
+      "sha256": "fe6bede36e399f5df8d87ae6937c3f8ecdd86e65172e460bc6ff7760f2f7e746",
+      "group": "media",
+      "test": "test_image_loading"
+    },
+    {
+      "name": "input",
+      "summary": "Edit text, reset it and inspect key events",
+      "scope": "The key logger only listens in its focused area, not system-wide.",
+      "upstream": "input.rs",
+      "sha256": "887446e6b36470eb93355ca8a38c32ad5bb3bfe60a19097368e9b7dd68bf2e75",
+      "group": "text",
+      "test": "test_input"
+    },
+    {
+      "name": "layer_shell",
+      "summary": "Show a clock in a Wayland layer",
+      "scope": "Requires Wayland layer-shell support; ordinary clock window elsewhere.",
+      "upstream": "layer_shell.rs",
+      "sha256": "8448dfc30bb5c69fada6b45d4ed5e4992de00999e1a72e0ae96a3a253b95bc9a",
+      "group": "windows",
+      "test": "test_layer_shell"
+    },
+    {
+      "name": "list_example",
+      "summary": "Scroll variable-height items from the bottom",
+      "scope": "Scroll position is estimated from visible rows, not measured in subpixels.",
+      "upstream": "list_example.rs",
+      "sha256": "c66ab4b807d7c3e9c3732a7ba7f4c460f149628d9ba65c634616f8f028e8c02a",
+      "group": "data",
+      "test": "test_list_example"
+    },
+    {
+      "name": "mouse_pressure",
+      "summary": "Watch trackpad pressure and stage",
+      "scope": "Force-sensitive macOS hardware or a clearly labeled manual input.",
+      "upstream": "mouse_pressure.rs",
+      "sha256": "8582b14f7722567e8a70d8c07e3ee7c59afd5f820d4a228e22ecac7a4116003c",
+      "group": "events",
+      "test": "test_mouse_pressure"
+    },
+    {
+      "name": "move_entity_between_windows",
+      "summary": "Move a shared counter between windows",
+      "scope": "Both windows are declared at launch and share state.",
+      "upstream": "move_entity_between_windows.rs",
+      "sha256": "a6b493f72b3a3431378f2b764d375222a296ddfe46c017282141046f4cf53acf",
+      "group": "events",
+      "test": "test_move_entity_between_windows"
+    },
+    {
+      "name": "native_view",
+      "summary": "Switch, hide and split two embedded pages",
+      "scope": "Local content in WKWebView on macOS; text fallback elsewhere.",
+      "upstream": "native_view.rs",
+      "sha256": "9da634d49cf3728cd811dc925a90de24494279cb57eea8f90b068dc16ac32c4c",
+      "group": "windows",
+      "test": "test_native_view"
+    },
+    {
+      "name": "native_view_appkit_field",
+      "summary": "Compare native and Ruby text entry",
+      "scope": "AppKit edits stay local to the macOS view; text fallback elsewhere.",
+      "upstream": "native_view_appkit_field.rs",
+      "sha256": "e1c0976bba7c580324cec5ff0cef18d2c3def1fb7bda9e9c16e73f49d03f9863",
+      "group": "windows",
+      "test": "test_native_view_appkit_field"
+    },
+    {
+      "name": "on_window_close_quit",
+      "summary": "Close the windows one at a time",
+      "scope": "Two windows at startup; quitting after the last close requires a host.",
+      "upstream": "on_window_close_quit.rs",
+      "sha256": "c566d027b4e9ead89d31255140bcd1190088a178c2fad9d22090f1a23f36e92e",
+      "group": "windows",
+      "test": "test_on_window_close_quit"
+    },
+    {
+      "name": "opacity",
+      "summary": "Restart a fade over nested controls",
+      "scope": "Uses original artwork instead of upstream media.",
+      "upstream": "opacity.rs",
+      "sha256": "68d74097a1017f5dcd24d4b268b19f78e331cfacb2ef462b6f241b274b6998f9",
+      "group": "paint",
+      "test": "test_opacity"
+    },
+    {
+      "name": "ownership_post",
+      "summary": "Observe a count and unsubscribe its dependent",
+      "scope": "Ruby state subscriptions replace Rust ownership primitives.",
+      "upstream": "ownership_post.rs",
+      "sha256": "9f7fca12bd9109634722139e72640af5338f9358246870cac1242f1b49e89644",
+      "group": "events",
+      "test": "test_ownership_post"
+    },
+    {
+      "name": "painting",
+      "summary": "Draw freehand, constrain strokes and try stress patterns",
+      "scope": "Release outside the canvas to end a stroke. Compound contours use sampled paths.",
+      "upstream": "painting.rs",
+      "sha256": "f77696294d0c1a380a82ddff4b83e4af2d12de4c979d53a364b908ae2ca9b6ce",
+      "group": "paint",
+      "test": "test_painting"
+    },
+    {
+      "name": "paths_bench",
+      "summary": "Run or pause a repeated star-path workload",
+      "scope": "A submission workload, not a GPU performance measurement.",
+      "upstream": "paths_bench.rs",
+      "sha256": "691c4272879d83aa835e3a963368a89cd3018159ddc18732c4b214c332512ca7",
+      "group": "paint",
+      "test": "test_paths_bench"
+    },
+    {
+      "name": "pattern",
+      "summary": "Compare patterned bands and gradients",
+      "scope": "Local canvas primitives with different slash widths.",
+      "upstream": "pattern.rs",
+      "sha256": "c26830468f774bc4ba81982b7683fe38daa810f6219f5434aaeb0b638ea7ada8",
+      "group": "paint",
+      "test": "test_pattern"
+    },
+    {
+      "name": "popover",
+      "summary": "Open and dismiss nested popovers",
+      "scope": "Deferred layers, priority and outside-click handling.",
+      "upstream": "popover.rs",
+      "sha256": "1c5812c5640bc6f6266fe50a17428d19af07bf140de6f9990ae66712f107eb66",
+      "group": "controls",
+      "test": "test_nested_popovers_dismiss_in_order"
+    },
+    {
+      "name": "scrollable",
+      "summary": "Explore nested perpendicular scroll regions",
+      "scope": "Includes labeled endpoints in both directions.",
+      "upstream": "scrollable.rs",
+      "sha256": "42f612621ca88f1548ecab7f7801fc7956bbece674b150788b311949b4c41737",
+      "group": "data",
+      "test": "test_scrollable"
+    },
+    {
+      "name": "set_menus",
+      "summary": "Dispatch application menu commands",
+      "scope": "Native menu integration depends on the platform; no OS Services menu.",
+      "upstream": "set_menus.rs",
+      "sha256": "9a0a6320cfea7251a9b69ca8662471b3c5259a7da6966121ab2adac9b4d35301",
+      "group": "events",
+      "test": "test_set_menus"
+    },
+    {
+      "name": "shadow",
+      "summary": "Compare shadow offsets, blur and spread",
+      "scope": "Includes inset and combined shadow examples.",
+      "upstream": "shadow.rs",
+      "sha256": "c3bc491dfd4bdb44ec6cdda77b0aef5421b85a507092b00c833f0a1732d6edd0",
+      "group": "paint",
+      "test": "test_shadow"
+    },
+    {
+      "name": "svg",
+      "summary": "Change size and color of a local vector mark",
+      "scope": "Native tint and rotation on a constrained, original monochrome silhouette.",
+      "upstream": "svg/svg.rs",
+      "sha256": "50afbf776525c8e7c891bb7aab8229eed2c08ca47f16071baf0a13f9866b438d",
+      "group": "media",
+      "test": "test_svg"
+    },
+    {
+      "name": "svg_animation",
+      "summary": "Compare retained and redrawn SVG motion",
+      "scope": "100 spinners and 100 pulses; accepts --rerender and --max-fps N.",
+      "upstream": "svg_animation.rs",
+      "sha256": "d992455aa49bb0415da6577b093918abce52ce50190bab98ec994a1c49bf42ec",
+      "group": "paint",
+      "test": "test_svg_animation"
+    },
+    {
+      "name": "system_notifications",
+      "summary": "Replace, respond to and dismiss notifications",
+      "scope": "Host permissions govern delivery. Tests inspect requests and responses only.",
+      "upstream": "system_notifications.rs",
+      "sha256": "a8dab691b9acb3e3c2ca9f09044da87a0fa30389c0d70c270b4a777c4810ecb1",
+      "group": "events",
+      "test": "test_system_notifications"
+    },
+    {
+      "name": "tab_stop",
+      "summary": "Traverse custom tab order, groups and a skipped item",
+      "scope": "Uses native tab groups and keyboard focus order.",
+      "upstream": "tab_stop.rs",
+      "sha256": "ec852a94bf7e3f9dc52bfc5e9805cb70bedb4d44b227edcfbcb9ece90497d72f",
+      "group": "controls",
+      "test": "test_tab_stop_skip_and_group_actions"
+    },
+    {
+      "name": "testing",
+      "summary": "Drive a counter and reload a task",
+      "scope": "Uses deterministic Ruby interactions rather than a Rust executor.",
+      "upstream": "testing.rs",
+      "sha256": "179270e89eaa440f16f8856121b9fcad86b7574f76bc8410478a8892fc3f6f1b",
+      "group": "events",
+      "test": "test_testing"
+    },
+    {
+      "name": "text",
+      "summary": "Compare sizes, fonts and inverted text",
+      "scope": "Uses available system fonts and multilingual type specimens.",
+      "upstream": "text.rs",
+      "sha256": "2d3c189811968d8f8069fe6e28f80bdd02682b8d0ea4017888aa059bb893fef4",
+      "group": "text",
+      "test": "test_text"
+    },
+    {
+      "name": "text_layout",
+      "summary": "Compare text alignment and decorations",
+      "scope": "Inline actions change alignment; compare underline and strikethrough.",
+      "upstream": "text_layout.rs",
+      "sha256": "934c2e45a75a4628d52f380526a5188be8b336360173796274b37f03bdf4c57b",
+      "group": "text",
+      "test": "test_text_layout"
+    },
+    {
+      "name": "text_wrapper",
+      "summary": "Compare clipping, wrapping and ellipses",
+      "scope": "Uses bounded paragraphs and long words with native line limits.",
+      "upstream": "text_wrapper.rs",
+      "sha256": "086419df01b720c2575ee52f537a5099b569fd4a53f29e5bd166634c389c53ac",
+      "group": "text",
+      "test": "test_text_wrapper"
+    },
+    {
+      "name": "toggle_headless",
+      "summary": "Keep tasks while hiding or showing their preview",
+      "scope": "Use --terminal to open and close a separate display process. The default is an in-window console. No display server switching.",
+      "upstream": "toggle_headless.rs",
+      "sha256": "9c9d1ef4ba57c5a800545782c8febb6f243de0f9dcb7d564237a1f3f5054b219",
+      "group": "events",
+      "test": "test_toggle_headless"
+    },
+    {
+      "name": "tree",
+      "summary": "Increase nested color-band depth",
+      "scope": "Uses canvas bands beyond 45 levels to bound serialization depth.",
+      "upstream": "tree.rs",
+      "sha256": "5964f6747b79fbc3a9616c0d3105110cecb1a9cc98626af2a877efe5ae70925f",
+      "group": "data",
+      "test": "test_tree"
+    },
+    {
+      "name": "uniform_list",
+      "summary": "Activate a fixed-height list item",
+      "scope": "Rows are built on demand, not all at once.",
+      "upstream": "uniform_list.rs",
+      "sha256": "c6921d5ff0b1a4aa3476a71adecd87eda0ed1d24d2bfe7b03f0212ae15d8e1fe",
+      "group": "data",
+      "test": "test_uniform_list"
+    },
+    {
+      "name": "view_example",
+      "summary": "Edit independently owned fields and jump in documents",
+      "scope": "The cursor readout tracks explicit jumps rather than all OS caret motion.",
+      "upstream": "view_example/view_example_main.rs",
+      "sha256": "42845f6fe24f17aad4955734b4bfc72dfd223be1170fc6d32db80854a5bb6c58",
+      "group": "text",
+      "test": "test_view_example"
+    },
+    {
+      "name": "window",
+      "summary": "Resize the window and open nested dialogs",
+      "scope": "Try popups, floating windows, titlebars and prompts. Hidden windows and apps return after three seconds on macOS only. GPUI_WINDOW_KIND sets the owner.",
+      "upstream": "window.rs",
+      "sha256": "392900b80fddd769ae5d2e8662af5cbe37c345aeea6b4c2d6995d8a454a9b4d1",
+      "group": "windows",
+      "test": "test_window"
+    },
+    {
+      "name": "window_movable",
+      "summary": "Compare movable and locked title bars",
+      "scope": "Compares four windows with standard and transparent title bars; host policy may override settings.",
+      "upstream": "window_movable.rs",
+      "sha256": "a0a65874b0bde8c511f5a16069746726184b023403c715a05cfe4bde298aba27",
+      "group": "windows",
+      "test": "test_window_movable"
+    },
+    {
+      "name": "window_positioning",
+      "summary": "Compare nine screen anchors",
+      "scope": "Uses the primary display rather than opening windows on every monitor.",
+      "upstream": "window_positioning.rs",
+      "sha256": "abf82743232f4680bf7f932d5fa44f7f305c4d4144228f8900ebf39a43c6de9b",
+      "group": "windows",
+      "test": "test_window_positioning"
+    },
+    {
+      "name": "window_shadow",
+      "summary": "Explore a client title bar and shadow settings",
+      "scope": "A client-rendered shadow preview, not a system shadow API.",
+      "upstream": "window_shadow.rs",
+      "sha256": "f91d39e5b44f16e3610682a94eed1e689324b859b4d308147263c9193e12c97d",
+      "group": "windows",
+      "test": "test_window_shadow"
+    }
+  ],
+  "community": [
+    {
+      "name": "flowlist",
+      "project": "Flowlist",
+      "summary": "Inline #tag capture, inbox, today, completion and search",
+      "scope": "Session only. No system capture panel, calendar, sync or services.",
+      "source": "https://github.com/Vulkan1125/flowlist/blob/61aa287bb7991f734acb966f9ce48c56432d715c/crates/flowlist/src/main.rs",
+      "group": "awesome",
+      "test": "test_flowlist_capture_filter_complete_reopen"
+    },
+    {
+      "name": "fxcalc",
+      "project": "FXCalc",
+      "summary": "Offline conversion, change of base, filtered currency board and mini keypad",
+      "scope": "Four invented unit rates only; not scientific mode or real exchange data.",
+      "source": "https://github.com/El3ubid/fxcalc/blob/190ee149d24a1bfa4a4a7cf67904b4910b383272/crates/app/src/main.rs",
+      "group": "awesome",
+      "test": "test_fxcalc_changes_base_and_recomputes_board"
+    },
+    {
+      "name": "markdown_viewer",
+      "project": "Markdown Viewer",
+      "summary": "Rendered headings and lists, document switcher, split view, find and navigation",
+      "scope": "Bundled notes and a Markdown subset only; no external files, Quick Look or diagrams.",
+      "source": "https://github.com/bryaneaton13/markdown-viewer/blob/91f8ddc36f89d164fc8d79a5e9d449d2968362eb/crates/app/src/main.rs",
+      "group": "awesome",
+      "test": "test_reader_cycles_matches_and_splits_notes"
+    },
+    {
+      "name": "tallypad",
+      "project": "Tallypad",
+      "summary": "Line calculations, named variables and percentages",
+      "scope": "Single binary operations only; no AI, live rates or persistence.",
+      "source": "https://github.com/aimen08/tallypad/blob/570a998aab5056aba66a129daa7c8b38ad266bfa/src/main.rs",
+      "group": "awesome",
+      "test": "test_tallypad_recomputes_dependencies_and_recovers_per_line"
+    }
+  ],
+  "assets": {
+    "examples/gpui/media/daylight.gif": "820b36cc9bd869ec30d603a04849f5a17426da8fb7a01d78b67bf6aaac698f84",
+    "examples/gpui/media/ridge-00.png": "55d66f2a7fc8fd230bdc05db38b9c61dd309e5f6ce02f483fce51b9b1d91d7ae",
+    "examples/gpui/media/ridge-01.png": "db0234e000918728b5e3269a0b80bb3902cc5dfb99edca005ce5b98a4cb99eec",
+    "examples/gpui/media/ridge-02.png": "57062536183fc4043241a1542d4d544c51d14a639f578885e43e406b1a0537e8",
+    "examples/gpui/media/ridge-03.png": "4301a86720363a922b5b99058179f96f894d6af727d5e5dc76aa0208417fbffe",
+    "examples/gpui/media/ridge-04.png": "73d126300f23169f1380b0a9079db16ebbca29b8c0d71456591d52c5490d0b68",
+    "examples/gpui/media/ridge-05.png": "5f4db69950be3cffdd8df1974ccde0a4fc9308e6dd051a2812ea3dfd01c4b077",
+    "examples/gpui/media/ridge-06.png": "8be98c65324291b95b2445f47ad30dc1ab6f973948c48e633a6aef14f3f2b9dd",
+    "examples/gpui/media/ridge-07.png": "d0c9cedde1288949dce63108be561dc3bdddb7ef5b808a02ce27ea4a73e7edd4",
+    "examples/gpui/media/ridge-08.png": "c685cdcbcae5169322e4daff5539e8bcc9919752c58aed9f5b67e9c1357dce63",
+    "examples/gpui/media/ridge-09.png": "25ffa39c64010f0de1f6b9fc4d1b2f7599b834128457b76251337782592bd6a2",
+    "examples/gpui/media/ridge-10.png": "22fb828f2a76bd1115fa10651858a11a6c71abe21e13b341135dc68278cb0ab2",
+    "examples/gpui/media/ridge-11.png": "c67ea04f7a1bf9b46d6f0e196512647f80767f26cdca41e7a14a9fc0882342f3",
+    "examples/gpui/media/ridge-12.png": "c9f028f580186f641da6dd3067dfd41bdf9de6666ba47ab9be0df54881212740",
+    "examples/gpui/media/ridge-13.png": "8c2c1b2f39ebf16114492647058ca56ccc3ea4e862e7ce0fe5f7b0f9bba64e46",
+    "examples/gpui/media/ridge-14.png": "bb98af5c02443e348d3b52867f4880810253ff6f6babfeca90a6c26ef8776ccb",
+    "examples/gpui/media/ridge-15.png": "80b8e7ada403183eecd90e164388df454399b8e4f93d9d3d28187bcfb9585f51",
+    "examples/gpui/media/ridge-16.png": "fd69546a3c4d41b16c97ad231e4f6f9fce97f929da8624f7eb3c0980b15a416d",
+    "examples/gpui/media/ridge-17.png": "632c437c079861351fdc0317f1e03747652f407965a34d103916756cde43fb33",
+    "examples/gpui/media/ridge-18.png": "28334876e06c82a45beee6c627ce26831ac77cf6fd54ec0104c8789722c9cf97",
+    "examples/gpui/media/ridge-19.png": "446eafd29b4a851efebc950566f092555584994288f549520a2caa999d4911bc",
+    "examples/gpui/media/ridge-20.png": "12a13eb584ce74cc18c87f996506b061f0284d2e7d4ad4867d7d1190372185eb",
+    "examples/gpui/media/ridge-21.png": "ae06d19551756d422b295821b7a240df9ac9e4b92ce91886d2e57c9ffdf9f17c",
+    "examples/gpui/media/ridge-22.png": "14754e50d69091425e456fb372d23df0d45bbaa42a8239b267aeb8f606349533",
+    "examples/gpui/media/ridge-23.png": "8ed20df9c7f33cc991fede99669b3c45152284829633f1658cc868b029044b68",
+    "examples/gpui/media/ridge-24.png": "992a02a0b08d9e3f6b02ac2b69f206bcb19934135fbabcfb40c6971df7bf50ea",
+    "examples/gpui/media/ridge-25.png": "32c86f24a02e8813de3ed816fb32dc018fdc787b34115b5e9ef37bf57b6bb203",
+    "examples/gpui/media/ridge-26.png": "4289de876b85599dcef374c1141f4e34d1cc1685fabe9a11c67d5a11209b4482",
+    "examples/gpui/media/ridge-27.png": "312dfb5b63a7153b4a4a8bab3e59d310e0c3203c032161177bf506756c2259bc",
+    "examples/gpui/media/ridge-28.png": "44c6c041035b59987bb1d737b8611c0d8e138f82f592bbed6f3640598e7c342b",
+    "examples/gpui/media/ridge-29.png": "b065047829d4573c2ecd0a0fd9c4f21f1f210c0b690fefe741c393a7e23e809c",
+    "examples/gpui/media/ridge-30.png": "7948fa3e751fb914a5e44cffd76f2e33c00509d340465f317ef691e7d9ad85d2",
+    "examples/gpui/media/ridge-31.png": "bb2091a679aa00fc230ca5e7042ddf2a4127f1caea03bb99c3696fbf3b1e6898",
+    "examples/gpui/media/ridge-32.png": "ab5fd2b61472a77de5f965ca147177a329c3250f32d5d9c1648c551dfdc5190f",
+    "examples/gpui/media/ridge-33.png": "f407c35c896f5af924a7b07f3143883388499ea8242c6e28310fea69c1fbdab8",
+    "examples/gpui/media/ridge-34.png": "1a421b310ceb3aef7eadbb76c19d0cc26c7412965d1ee8888c8425fa9453f673",
+    "examples/gpui/media/ridge-35.png": "baa905d73a0bb9eb74ecc88955e802d673d821b93e992f967db4205bc9161e2a",
+    "examples/gpui/media/sail-0.svg": "a99ba7aa0d1ff7e7f09f5918486df01a3c602f48c36d06bde104f21598654e4f",
+    "examples/gpui/media/sail-1.svg": "bf97ce4752df3c49ff129962b4be13f54d22aab1156e43fe6e2e69e51bbee3e3",
+    "examples/gpui/media/sail-2.svg": "b798e9e5a10ce5d82246f893cba705f275abaaf6f77a4bd31eb4c338880539ef",
+    "examples/gpui/media/south.jpg": "db1ae5a6391fdb45285756d9a3ac58ec1d4c35262c7e176ea8ed8223225ce060"
+  }
+}

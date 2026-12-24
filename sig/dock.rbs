@@ -1,0 +1,22 @@
+module GPUI
+  class Dock
+    def initialize: (Array[Array[String]] panes) -> void
+    attr_reader pane_count: Integer
+    def tabs: (Integer pane) -> Array[String]
+    def active: (Integer pane) -> String?
+    def select: (String name) -> String
+    # Both the pane and the final tab position are zero-based.
+    def move: (String name, to: Integer, ?at: Integer?) -> String
+  end
+
+  class DockTab < Data
+    attr_reader name: String?
+    attr_reader pane: Integer
+    attr_reader index: Integer
+  end
+
+  class Builder
+    # Render active tabs. Drag a tab onto another tab or the trailing drop target.
+    def dock: (Dock model, ?gap: Integer) { (Builder, String) -> void } -> Layout
+  end
+end

@@ -1,0 +1,94 @@
+module GPUI
+  class ListBounds < Data
+    attr_reader x: Float
+    attr_reader y: Float
+    attr_reader width: Float
+    attr_reader height: Float
+  end
+
+  class ListPoint < Data
+    attr_reader x: Float
+    attr_reader y: Float
+  end
+
+  class ListOffset < Data
+    attr_reader item_ix: Integer
+    attr_reader offset_in_item: Float
+  end
+
+  class ListScrollEvent < Data
+    attr_reader visible_range: Range[Integer]
+    attr_reader count: Integer
+    attr_reader is_scrolled: bool
+    attr_reader is_following_tail: bool
+  end
+
+  # Created by ListState#focus_handle. Reuse it when replacing or moving a row.
+  class ListFocusHandle
+    private def self.new: () -> instance
+    # Nil until assigned to an item, or after that item is removed.
+    def index: () -> Integer?
+    # A native layout observation; nil before paint, after close or when unassigned.
+    def focused?: () -> bool?
+    # Requires assignment via splice_focusable. Does not request a scroll.
+    def focus: () -> self
+  end
+
+  # One active list per state. Commands are applied in order by GPUI.
+  # Geometry and scroll observations are nil until the native list has painted.
+  class ListState
+    type pixels = Integer | Float
+
+    def initialize: (count: Integer, ?alignment: :top | :bottom, ?overdraw: Integer) -> void
+    attr_reader alignment: :top | :bottom
+    attr_reader overdraw: Integer
+
+    # Desired row count changes synchronously with reset and splice.
+    def item_count: () -> Integer
+    def measured?: () -> bool
+    def measured_item_count: () -> Integer?
+    # Opt in to a complete GPUI measurement pass. For large models, a
+    # uniform height hint is cheaper if approximate initial sizes suffice.
+    def measure_all: () -> self
+    def with_uniform_item_height: (pixels height) -> self
+    def reset: (Integer count) -> self
+    def reset_with_uniform_height: (Integer count, pixels height) -> self
+    def remeasure: () -> self
+    def remeasure_items: (Range[Integer] range) -> self
+    def splice: (Range[Integer] range, Integer count) -> self
+    def focus_handle: () -> ListFocusHandle
+    # A true flag creates an anonymous native GPUI handle. A reusable handle
+    # must belong to this list and may be assigned to one row at a time.
+    def splice_focusable: (Range[Integer] range, Array[bool | ListFocusHandle] focusable) -> self
+
+    def set_scroll_handler: () ?{ (ListScrollEvent event) -> void } -> self
+    def set_item_measurement_readiness: () ?{ (Integer index) -> bool } -> self
+    def logical_scroll_top: () -> ListOffset?
+    def scroll_by: (pixels distance) -> self
+    def scroll_to: (Integer index, ?offset: pixels) -> self
+    def scroll_to_reveal_item: (Integer index) -> self
+    def scroll_to_end: () -> self
+    def set_follow_mode: (:normal | :tail) -> self
+    def pause_following_tail: () -> self
+    def is_following_tail: () -> bool?
+    def is_scrolled_to_end: () -> bool?
+
+    def scrollbar_drag_started: () -> self
+    def scrollbar_drag_ended: () -> self
+    def is_scrollbar_dragging: () -> bool?
+    def set_offset_from_scrollbar: (pixels x, pixels y) -> self
+    def max_offset_for_scrollbar: () -> ListPoint?
+    def scroll_px_offset_for_scrollbar: () -> ListPoint?
+    def viewport_bounds: () -> ListBounds?
+    # Observe indices and bounded integer ranges without materializing rows.
+    def observe_items: (*(Integer | Range[Integer]) queries) -> self
+    def unobserve_items: (*(Integer | Range[Integer]) queries) -> self
+    def clear_observations: () -> self
+    def observed_items: () -> Array[Integer]
+    # Each read subscribes the index until explicitly removed or out of range.
+    # An unmeasured row can have nil bounds even when its visibility is known.
+    def bounds_for_item: (Integer index) -> ListBounds?
+    def item_is_above_viewport: (Integer index) -> bool?
+    def item_is_below_viewport: (Integer index) -> bool?
+  end
+end

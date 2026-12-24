@@ -1,0 +1,10 @@
+# Items gpui 0.3.0 compiles for Linux only, read from its source by hand. Rustdoc on macOS omits them.
+Anchor | assoc_const | BOTTOM LEFT RIGHT TOP
+App | function | read_from_primary write_to_primary
+(free) | function | guess_compositor
+KeyboardInteractivity | variant | Exclusive None OnDemand
+Layer | variant | Background Bottom Overlay Top
+LayerShellOptions | field | anchor exclusive_edge exclusive_zone keyboard_interactivity layer margin namespace
+Window | function | set_exclusive_edge
+WindowButtonLayout | function | linux_default
+WindowKind | variant | LayerShell

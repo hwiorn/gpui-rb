@@ -1,0 +1,37 @@
+module GPUI
+  type layer_anchor = :top_left | :top_center | :top_right | :left_center | :right_center | :bottom_left | :bottom_center | :bottom_right
+  type layer_number = Integer | Float
+  type layer_point = [layer_number, layer_number]
+  type layer_target = [layer_number, layer_number, layer_number, layer_number]
+  type layer_margin = layer_number | layer_target
+  type layer_space = :window | :local
+  type layer_fit = :switch | :snap
+
+  class Anchored < Data
+    attr_reader anchor: layer_anchor
+    attr_reader position: layer_point?
+    attr_reader offset: layer_point
+    attr_reader position_mode: layer_space
+    attr_reader fit: layer_fit
+    attr_reader margin: layer_margin
+    attr_reader attach: layer_target?
+    attr_reader corner: layer_anchor
+    attr_reader on_mouse_down_out: (^() -> void)?
+    attr_reader child: element
+  end
+
+  class Deferred < Data
+    attr_reader priority: Integer
+    attr_reader child: element
+  end
+
+  class Builder
+    # Place one child at (x, y) or attach its anchor to a target [x, y, width, height].
+    # Coordinates are window-relative unless position_mode is :local. Use :snap with a nonnegative margin or [top, right, bottom, left].
+    def anchored: (?x: layer_number?, ?y: layer_number?, ?anchor: layer_anchor, ?offset: layer_point,
+                   ?position_mode: layer_space, ?fit: layer_fit, ?margin: layer_margin, ?attach: layer_target?,
+                   ?corner: layer_anchor, ?on_mouse_down_out: (^() -> void)?) { (Builder) -> void } -> Anchored
+    # Paint a single child after its ancestors. Higher priorities (0..65535) draw on top.
+    def deferred: (?priority: Integer) { (Builder) -> void } -> Deferred
+  end
+end

@@ -1,0 +1,63 @@
+module GPUI
+  type scroll_number = Integer | Float
+  type scroll_point = [scroll_number, scroll_number]
+  type scroll_bounds = [scroll_number, scroll_number, scroll_number, scroll_number]
+  type logical_scroll = [Integer, scroll_number]
+
+  class ScrollSnapshot < Data
+    attr_reader offset: scroll_point
+    attr_reader max_offset: scroll_point
+    attr_reader bounds: scroll_bounds
+    attr_reader logical_scroll_top: logical_scroll
+    attr_reader logical_scroll_bottom: logical_scroll
+    attr_reader items: Array[scroll_bounds]
+    def top_item: () -> Integer
+    def bottom_item: () -> Integer
+    def children_count: () -> Integer
+    def bounds_for_item: (Integer index) -> scroll_bounds?
+  end
+
+  # Mount on exactly one scroll viewport. Queries are nil until GPUI measures it.
+  class ScrollHandle
+    def initialize: () -> void
+    def anchor: () -> ScrollAnchor
+    def snapshot: () -> ScrollSnapshot?
+    def offset: () -> scroll_point?
+    def max_offset: () -> scroll_point?
+    def bounds: () -> scroll_bounds?
+    def bounds_for_item: (Integer index) -> scroll_bounds?
+    def top_item: () -> Integer?
+    def bottom_item: () -> Integer?
+    def children_count: () -> Integer?
+    def logical_scroll_top: () -> logical_scroll?
+    def logical_scroll_bottom: () -> logical_scroll?
+    # Native pixel offsets are negative when scrolled right or down.
+    def set_offset: (x: scroll_number, y: scroll_number) -> void
+    def scroll_to_bottom: () -> void
+    def scroll_to_item: (Integer index) -> void
+    def scroll_to_top_of_item: (Integer index) -> void
+  end
+
+  class ScrollAnchor
+    def self.for_handle: (ScrollHandle handle) -> ScrollAnchor
+    attr_reader handle: ScrollHandle
+    def scroll_to: () -> void
+  end
+
+  class ScrollArea < Data
+    attr_reader layout: Layout
+    attr_reader handle: ScrollHandle?
+    attr_reader restrict_scroll_to_axis: bool
+    attr_reader on_scroll: (^(ScrollSnapshot) -> void)?
+  end
+
+  class ScrollMarker < Data
+    attr_reader anchor: ScrollAnchor
+    attr_reader children: Array[element]
+  end
+
+  class Builder
+    # Mark content inside the scroll that owns this anchor. May be nested.
+    def scroll_anchor: (ScrollAnchor anchor) { (Builder) -> void } -> ScrollMarker
+  end
+end

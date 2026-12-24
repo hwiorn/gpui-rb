@@ -1,0 +1,3 @@
+entity GPUI Run: GPUI.run(title, block) AND main_thread and not_running → native_window(snapshot(block))
+entity GPUI Click: click(current_button_id) → callback_once then rebuild or close_and_raise
+entity GPUI MacText: build_for_macos(source_gem or precompiled_gem) → gpui_platform_with_font_kit and visible_latin_hangul_and_digits

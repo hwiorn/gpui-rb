@@ -1,0 +1,49 @@
+module GPUI
+  type brush_space = :srgb | :oklab
+  type gradient_options = { from: String, to: String, ?angle: coord, ?start: coord, ?stop: coord, ?space: brush_space }
+  type background_paint = String | Gradient | Pattern | Checkerboard
+  type background_input = background_paint | gradient_options
+  type shadow_options = { ?color: String, ?dx: coord, ?dy: coord, ?blur: coord, ?spread: coord, ?inset: bool }
+  type shadow_input = Shadow | shadow_options | Array[Shadow] | Array[Shadow | shadow_options]
+
+  class Gradient < Data
+    def self.new: (from: String, to: String, ?angle: coord, ?start: coord, ?stop: coord, ?space: brush_space) -> Gradient
+    attr_reader from: String
+    attr_reader to: String
+    attr_reader angle: coord
+    attr_reader start: coord
+    attr_reader stop: coord
+    attr_reader space: brush_space
+  end
+
+  class Pattern < Data
+    def self.new: (color: String, ?stripe: coord, ?gap: coord) -> Pattern
+    attr_reader color: String
+    attr_reader stripe: coord
+    attr_reader gap: coord
+  end
+
+  class Checkerboard < Data
+    def self.new: (color: String, ?size: coord) -> Checkerboard
+    attr_reader color: String
+    attr_reader size: coord
+  end
+
+  class Shadow < Data
+    def self.new: (?color: String, ?dx: coord, ?dy: coord, ?blur: coord, ?spread: coord, ?inset: bool) -> Shadow
+    attr_reader color: String
+    attr_reader dx: coord
+    attr_reader dy: coord
+    attr_reader blur: coord
+    attr_reader spread: coord
+    attr_reader inset: bool
+  end
+
+  # Native two-stop gradient. Angles are degrees; 0 <= start <= stop <= 1.
+  def self.gradient: (from: String, to: String, ?angle: coord, ?start: coord, ?stop: coord, ?space: brush_space) -> Gradient
+  # Native slash pattern. Both distances are 0.01..255 logical pixels.
+  def self.pattern: (color: String, ?stripe: coord, ?gap: coord) -> Pattern
+  def self.checkerboard: (color: String, ?size: coord) -> Checkerboard
+  # Drop or inset shadow. Spread can be negative. Use #RRGGBBAA for translucency.
+  def self.shadow: (?color: String, ?dx: coord, ?dy: coord, ?blur: coord, ?spread: coord, ?inset: bool) -> Shadow
+end

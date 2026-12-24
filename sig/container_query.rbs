@@ -1,0 +1,26 @@
+module GPUI
+  class ContainerQuery < Data
+    attr_reader width: Integer?
+    attr_reader height: Integer?
+    attr_reader fractional: bool
+    attr_reader focus_key: focus_key?
+  end
+
+  class Builder
+    # Render a subtree after layout. Siblings stack in a gapless column.
+    # Interactive surfaces, measured canvases, divs and buttons use the assigned
+    # width and height in logical pixels, not the window size. Unspecified
+    # dimensions fill the parent. Queries and lists can nest inside another measured subtree.
+    # Inputs use stable State instances; each visible input needs its own State.
+    # Supply a distinct focus_key when multiple queries share a renderer.
+    def container_query: (?width: Integer?, ?height: Integer?, ?focus_key: focus_key?, ?fractional: false) { (Builder, Integer, Integer) -> void } -> ContainerQuery
+                       | (?width: Integer?, ?height: Integer?, ?focus_key: focus_key?, fractional: true) { (Builder, Float, Float) -> void } -> ContainerQuery
+  end
+
+  module Testing
+    class Driver
+      # Assign a size to a zero-based query in the current frame, without a native window.
+      def measure_container: (width: Integer, height: Integer, ?query: Integer) -> self
+    end
+  end
+end

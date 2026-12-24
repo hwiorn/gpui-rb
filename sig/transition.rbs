@@ -1,0 +1,32 @@
+module GPUI
+  type spring_property = :left | :width
+  type transition_value = Integer | Float
+  type opacity_easing = :linear | :ease_in_out
+  type spring_stop = [transition_value, String]
+  class Spring < Data
+    attr_reader key: String
+    attr_reader property: spring_property | :phase
+    attr_reader stops: Array[[transition_value, Integer]]?
+    attr_reader target: transition_value
+    attr_reader damping: transition_value
+    attr_reader child: Layout
+  end
+  class OpacitySequence < Data
+    attr_reader key: String
+    attr_reader values: Array[transition_value]
+    attr_reader duration_ms: Integer
+    attr_reader repeat: bool
+    attr_reader easing: opacity_easing
+    attr_reader child: Layout
+  end
+  class Builder
+    # A unique persistent key keeps position and velocity when the pixel target changes.
+    def spring: (key: String, target: transition_value, ?property: spring_property, ?damping: transition_value) { (Builder) -> void } -> Spring
+    # A native spring interpolates 2..33 [width in px, "#RRGGBB"] stops. Target is a
+    # zero-based stop index, possibly fractional. Reuse the key to redirect momentum.
+    def spring_phase: (key: String, target: transition_value, stops: Array[spring_stop], ?damping: transition_value) { (Builder) -> void } -> Spring
+    # Each of 2..33 values transitions over duration_ms per segment. Repeat loops the
+    # entire sequence. Match the first and last values for a seamless cycle.
+    def opacity_sequence: (key: String, values: Array[transition_value], duration_ms: Integer, ?repeat: bool, ?easing: opacity_easing) { (Builder) -> void } -> OpacitySequence
+  end
+end

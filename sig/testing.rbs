@@ -1,0 +1,86 @@
+module GPUI
+  module Testing
+    # Require "gpui/testing". Render a synchronous window without running a platform event loop.
+    class Driver
+      # Load a trusted Ruby file declaring one GPUI.run or GPUI.app window.
+      def self.load: (String path) -> Driver
+      # The returned array also receives windows opened by later callbacks.
+      def self.load_windows: (String path) -> Array[Driver]
+      # Open/close the current button tooltip immediately, without simulating a wall-clock delay.
+      def hover: (String label, bool entered, ?occurrence: Integer) -> self
+      def pressure: (Integer | Float amount, ?stage: Integer, ?surface: Integer) -> self
+      def initialize: (?title: String, ?app_id: String?, ?app_name: String?, ?on_open: ^() -> void, ?on_resize: ^(Integer, Integer) -> void, ?on_activate: ^(bool) -> void, ?on_close_request: ^() -> bool, ?on_system_event: ^(system_event) -> void, ?on_open_urls: ^(Array[String] & Enumerable[String]) -> void, ?on_appearance: ^(:light | :dark) -> void, ?on_keystroke: ^(KeyEvent) -> void, ?on_visibility: ^(bool) -> void, ?on_key_intercept: ^(KeyEvent) -> untyped, ?on_missing_text: ^(Array[String] & Enumerable[String]) -> void, ?size: [Integer, Integer]?, ?resizable: bool, ?fullscreen: bool, ?features: WindowFeatures?, ?commands: Commands, ?theme: theme, ?density: density) { (Builder) -> void } -> void
+      # Dispatch a registered command by exact symbol, not a keyboard shortcut.
+      def command: (Symbol name) -> self
+      # Activate an inline link by label without opening a URL.
+      def press_link: (String label, ?occurrence: Integer) -> self
+      # Press a button by exact label. Duplicate labels require a zero-based occurrence.
+      def press: (String label, ?occurrence: Integer, ?click_count: Integer, ?shift: bool, ?alt: bool, ?control: bool, ?platform: bool, ?keyboard: bool) -> self
+      # Replace the content of an editable input by exact placeholder.
+      def fill: (String placeholder, String value) -> self
+      def submit: (String placeholder) -> self
+      # Zero-based draggable and drop_target indices in the current frame.
+      def drag: (Integer source, to: Integer) -> self
+      # Frozen snapshot in arrival order, excluding fire-and-forget effects.
+      def pending_requests: () -> Array[Symbol]
+      # Answer only the first queued request. Pass nil to cancel.
+      def reply: (:prompt kind, Integer? value) -> self
+               | (:choose_paths kind, Array[String]? value) -> self
+               | (:save_path kind, String? value) -> self
+               | (:paste kind, String? value) -> self
+               | (:paste_image kind, (String | ImageAsset)? value) -> self
+               | (:paste_paths kind, Array[String]? value) -> self
+               | (:prevent_sleep kind, bool value) -> self
+               # A String for read_credential is the reason it failed.
+               | (:read_credential kind, (Credential | String)? value) -> self
+               | (:store_credential | :delete_credential kind, String? value) -> self
+               | (:register_url_scheme kind, String? value) -> self
+               | (:environment kind, Environment value) -> self
+               | (:window_state | :paste_metadata kind, String? value) -> self
+               | (:load_font kind, (Array[String] | String) value) -> self
+               | (:font_names kind, Array[String] value) -> self
+               | (:font_metrics kind, FontMetrics? value) -> self
+               | (:measure_text kind, TextSize value) -> self
+               | (:input_state kind, InputState value) -> self
+               | (:platform kind, PlatformInfo value) -> self
+               | (:tabs kind, Array[String]? value) -> self
+               | (:search_text | :paste_selection kind, String? value) -> self
+               | (:window_info kind, WindowInfo value) -> self
+               | (:displays kind, Array[DisplayInfo] value) -> self
+               | (:system_status kind, SystemStatus value) -> self
+      # Select an absolute zero-based row without activating. Table numbers start at zero.
+      def select_row: (Integer index, ?table: Integer) -> self
+      # Select and activate an absolute zero-based row.
+      def activate_row: (Integer index, ?table: Integer) -> self
+      # Send local logical pixel coordinates to an interactive surface by zero-based render order.
+      def pointer: (:press | :release | :release_out | :move | :wheel kind, x: coord, y: coord, ?surface: Integer,
+                    ?button: (:left | :middle | :right | :back | :forward)?, ?delta_x: coord, ?delta_y: coord,
+                    ?shift: bool, ?alt: bool, ?control: bool, ?platform: bool,
+                    ?click_count: Integer?, ?first_mouse: bool, ?stage: (:started | :moved | :ended | :cancelled)?) -> self
+      # Send a non-Tab GPUI key directly to the chosen surface. No window focus is needed.
+      def key: (:key_down | :key_up kind, String key, ?surface: Integer, ?repeat: bool, ?shift: bool,
+                ?alt: bool, ?control: bool, ?platform: bool, ?function: bool, ?character: String?) -> self
+      def activate: (bool active) -> self
+      def system_event: (system_event event) -> self
+      def open_urls: (Array[String] urls) -> self
+      def appearance: (:light | :dark mode) -> self
+      def keystroke: (String key, ?shift: bool, ?alt: bool, ?control: bool, ?platform: bool, ?function: bool, ?character: String?) -> self
+    def intercept: (String key, ?shift: bool, ?alt: bool, ?control: bool, ?platform: bool, ?function: bool, ?character: String?) -> bool
+    def visible: (bool value) -> self
+    def missing_text: (Array[String] characters) -> self
+      # Ask on_close_request. true closes this driver; false keeps it open.
+      # The driver does not execute a desktop.close queued by the callback.
+      def request_close: () -> bool
+      def resize: (Integer width, Integer height) -> self
+      # Rebuild after state changes made outside the driver.
+      def refresh: () -> self
+      # Current frame JSON, without forcing another render.
+      def snapshot: () -> String
+      def texts: () -> Array[String]
+      # Match a whole rendered string, not a substring.
+      def text?: (String value) -> bool
+      def close: () -> void
+      def closed?: () -> bool
+    end
+  end
+end

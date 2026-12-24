@@ -1,0 +1,36 @@
+module GPUI
+  class Field < State[String]
+    def initialize: (?String value, ?required: bool) -> void
+    # Reject empty or whitespace-only values before running custom validators.
+    def required: (?String message) -> self
+    # Return nil for a valid value, or a nonempty message. May read other fields.
+    def validate: () { (String) -> String? } -> self
+    # Visible after editing or attempting submission.
+    def error: () -> String?
+    def valid?: () -> bool
+    def validation_error: () -> String?
+    def reveal: () -> void
+    def restore: (String text) -> void
+  end
+
+  class Form
+    def initialize: (**String) -> void
+    def []: (Symbol name) -> Field
+    def values: () -> Hash[Symbol, String]
+    def errors: () -> Hash[Symbol, String]
+    def dirty?: () -> bool
+    def valid?: () -> bool
+    # Replace every declared value and commit a clean baseline.
+    def load: (**String) -> self
+    def reset: () -> self
+    # Yield an immutable snapshot only when valid. Exceptions leave the previous baseline intact.
+    def submit: () { (Hash[Symbol, String]) -> void } -> bool
+  end
+
+  class Builder
+    # A labeled input. A visible validation message replaces its hint.
+    def field: (String label, Field field, ?placeholder: String, ?hint: String?, ?style: Style?,
+                ?on_change: input_handler?, ?on_submit: input_handler?, ?multiline: bool,
+                ?wrap: bool, ?read_only: bool, ?visible_lines: Integer?) -> Layout
+  end
+end

@@ -1,0 +1,1225 @@
+{
+  "schema_version": 2,
+  "topic": "GPUI-14",
+  "source": ".omnia/sessions/scope-design.md",
+  "requirements": [
+    {
+      "id": "REQ-SCOPE-1",
+      "title": "ScopeMotion",
+      "source_ref": "docs/requirements/native-scope.allium#ScopeMotion",
+      "origin": "agent_assumed",
+      "level": "L2",
+      "observation": {
+        "given": "A developer using the typed GPUI Gem or its native element guide",
+        "when": "drive custom easing and map animated content",
+        "then": "live frames and typed mappings compose controls with native progress"
+      },
+      "rows": [
+        {
+          "lens": "input_classes",
+          "closure": {
+            "kind": "test",
+            "ref": "test/native_scope_test.rb",
+            "cases": [
+              "use varying progress and a non decorative control",
+              "bad easing rejected"
+            ]
+          }
+        },
+        {
+          "lens": "state_order",
+          "closure": {
+            "kind": "test",
+            "ref": "test/native_scope_test.rb",
+            "cases": [
+              "frame mapping changes per segment",
+              "late frames stay inert"
+            ]
+          }
+        },
+        {
+          "lens": "dependency_failure",
+          "closure": {
+            "kind": "test",
+            "ref": "test/native_scope_test.rb",
+            "cases": [
+              "invalid ScopeMotion input fails closed",
+              "a missing path or stale callback is not evidence of support"
+            ]
+          }
+        },
+        {
+          "lens": "trust_boundary",
+          "closure": {
+            "kind": "test",
+            "ref": "test/native_scope_test.rb",
+            "cases": [
+              "arbitrary Ruby objects may not cross FFI"
+            ]
+          }
+        },
+        {
+          "lens": "cost",
+          "closure": {
+            "kind": "accepted_risk",
+            "owner": "GPUI-14",
+            "reason": "Deliberate complete measurements can cost O(n); use lazy defaults. Host GPU latency is not measured by the memory driver."
+          }
+        },
+        {
+          "lens": "observability",
+          "closure": {
+            "kind": "test",
+            "ref": "test/native_scope_test.rb"
+          }
+        },
+        {
+          "lens": "reach",
+          "closure": {
+            "kind": "test",
+            "ref": "test/native_scope_test.rb",
+            "depth": "entrypoint",
+            "environment": "Ruby GPUI public entrypoints, CLI, native TestPlatform and installed packages without OS UI"
+          }
+        }
+      ]
+    },
+    {
+      "id": "REQ-SCOPE-2",
+      "title": "ScopeComposition",
+      "source_ref": "docs/requirements/native-scope.allium#ScopeComposition",
+      "origin": "agent_assumed",
+      "level": "L2",
+      "observation": {
+        "given": "A developer using the typed GPUI Gem or its native element guide",
+        "when": "paint a measured region and compose responsive children",
+        "then": "native bounds drive paint commands and nested interactive layouts"
+      },
+      "rows": [
+        {
+          "lens": "input_classes",
+          "closure": {
+            "kind": "test",
+            "ref": "test/native_scope_test.rb",
+            "cases": [
+              "fractional sizes and multiple lazy children",
+              "invalid content"
+            ]
+          }
+        },
+        {
+          "lens": "state_order",
+          "closure": {
+            "kind": "test",
+            "ref": "test/native_scope_test.rb",
+            "cases": [
+              "remeasurement reuses identity",
+              "stale controls are detached"
+            ]
+          }
+        },
+        {
+          "lens": "dependency_failure",
+          "closure": {
+            "kind": "test",
+            "ref": "test/native_scope_test.rb",
+            "cases": [
+              "invalid ScopeComposition input fails closed",
+              "a missing path or stale callback is not evidence of support"
+            ]
+          }
+        },
+        {
+          "lens": "trust_boundary",
+          "closure": {
+            "kind": "test",
+            "ref": "test/native_scope_test.rb",
+            "cases": [
+              "avoid passing raw window pointers"
+            ]
+          }
+        },
+        {
+          "lens": "cost",
+          "closure": {
+            "kind": "accepted_risk",
+            "owner": "GPUI-14",
+            "reason": "Deliberate complete measurements can cost O(n); use lazy defaults. Host GPU latency is not measured by the memory driver."
+          }
+        },
+        {
+          "lens": "observability",
+          "closure": {
+            "kind": "test",
+            "ref": "test/native_scope_test.rb"
+          }
+        },
+        {
+          "lens": "reach",
+          "closure": {
+            "kind": "test",
+            "ref": "test/native_scope_test.rb",
+            "depth": "entrypoint",
+            "environment": "Ruby GPUI public entrypoints, CLI, native TestPlatform and installed packages without OS UI"
+          }
+        }
+      ]
+    },
+    {
+      "id": "REQ-SCOPE-3",
+      "title": "ScopeCache",
+      "source_ref": "docs/requirements/native-scope.allium#ScopeCache",
+      "origin": "agent_assumed",
+      "level": "L2",
+      "observation": {
+        "given": "A developer using the typed GPUI Gem or its native element guide",
+        "when": "share providers and inspect cached image results",
+        "then": "typed providers and invalidation preserve image ownership across cache scopes"
+      },
+      "rows": [
+        {
+          "lens": "input_classes",
+          "closure": {
+            "kind": "test",
+            "ref": "test/native_scope_test.rb",
+            "cases": [
+              "per node and shared entries",
+              "missing bytes and failures"
+            ]
+          }
+        },
+        {
+          "lens": "state_order",
+          "closure": {
+            "kind": "test",
+            "ref": "test/native_scope_test.rb",
+            "cases": [
+              "subscribe after a lookup",
+              "remove and reload"
+            ]
+          }
+        },
+        {
+          "lens": "dependency_failure",
+          "closure": {
+            "kind": "test",
+            "ref": "test/native_scope_test.rb",
+            "cases": [
+              "invalid ScopeCache input fails closed",
+              "a missing path or stale callback is not evidence of support"
+            ]
+          }
+        },
+        {
+          "lens": "trust_boundary",
+          "closure": {
+            "kind": "test",
+            "ref": "test/native_scope_test.rb",
+            "cases": [
+              "return owned images not Rust arcs"
+            ]
+          }
+        },
+        {
+          "lens": "cost",
+          "closure": {
+            "kind": "accepted_risk",
+            "owner": "GPUI-14",
+            "reason": "Deliberate complete measurements can cost O(n); use lazy defaults. Host GPU latency is not measured by the memory driver."
+          }
+        },
+        {
+          "lens": "observability",
+          "closure": {
+            "kind": "test",
+            "ref": "test/native_scope_test.rb"
+          }
+        },
+        {
+          "lens": "reach",
+          "closure": {
+            "kind": "test",
+            "ref": "test/native_scope_test.rb",
+            "depth": "entrypoint",
+            "environment": "Ruby GPUI public entrypoints, CLI, native TestPlatform and installed packages without OS UI"
+          }
+        }
+      ]
+    },
+    {
+      "id": "REQ-SCOPE-4",
+      "title": "ScopeImages",
+      "source_ref": "docs/requirements/native-scope.allium#ScopeImages",
+      "origin": "agent_assumed",
+      "level": "L2",
+      "observation": {
+        "given": "A developer using the typed GPUI Gem or its native element guide",
+        "when": "resolve images and decorate loading and failure states",
+        "then": "explicit sources styles and real status content reach the image renderer"
+      },
+      "rows": [
+        {
+          "lens": "input_classes",
+          "closure": {
+            "kind": "test",
+            "ref": "test/native_scope_test.rb",
+            "cases": [
+              "custom loader and native formats",
+              "missing input with or without fallback"
+            ]
+          }
+        },
+        {
+          "lens": "state_order",
+          "closure": {
+            "kind": "test",
+            "ref": "test/native_scope_test.rb",
+            "cases": [
+              "replace a failed image",
+              "preserve order when loading"
+            ]
+          }
+        },
+        {
+          "lens": "dependency_failure",
+          "closure": {
+            "kind": "test",
+            "ref": "test/native_scope_test.rb",
+            "cases": [
+              "invalid ScopeImages input fails closed",
+              "a missing path or stale callback is not evidence of support"
+            ]
+          }
+        },
+        {
+          "lens": "trust_boundary",
+          "closure": {
+            "kind": "test",
+            "ref": "test/native_scope_test.rb",
+            "cases": [
+              "no implicit network access"
+            ]
+          }
+        },
+        {
+          "lens": "cost",
+          "closure": {
+            "kind": "accepted_risk",
+            "owner": "GPUI-14",
+            "reason": "Deliberate complete measurements can cost O(n); use lazy defaults. Host GPU latency is not measured by the memory driver."
+          }
+        },
+        {
+          "lens": "observability",
+          "closure": {
+            "kind": "test",
+            "ref": "test/native_scope_test.rb"
+          }
+        },
+        {
+          "lens": "reach",
+          "closure": {
+            "kind": "test",
+            "ref": "test/native_scope_test.rb",
+            "depth": "entrypoint",
+            "environment": "Ruby GPUI public entrypoints, CLI, native TestPlatform and installed packages without OS UI"
+          }
+        }
+      ]
+    },
+    {
+      "id": "REQ-SCOPE-5",
+      "title": "ScopeDrag",
+      "source_ref": "docs/requirements/native-scope.allium#ScopeDrag",
+      "origin": "agent_assumed",
+      "level": "L2",
+      "observation": {
+        "given": "A developer using the typed GPUI Gem or its native element guide",
+        "when": "drag Ruby values between matching controls",
+        "then": "drag identity preview styling filtering and auxiliary events obey the active route"
+      },
+      "rows": [
+        {
+          "lens": "input_classes",
+          "closure": {
+            "kind": "test",
+            "ref": "test/native_scope_test.rb",
+            "cases": [
+              "custom payload and native export path",
+              "wrong payload rejected"
+            ]
+          }
+        },
+        {
+          "lens": "state_order",
+          "closure": {
+            "kind": "test",
+            "ref": "test/native_scope_test.rb",
+            "cases": [
+              "route removal invalidates target",
+              "accept before drop"
+            ]
+          }
+        },
+        {
+          "lens": "dependency_failure",
+          "closure": {
+            "kind": "test",
+            "ref": "test/native_scope_test.rb",
+            "cases": [
+              "invalid ScopeDrag input fails closed",
+              "a missing path or stale callback is not evidence of support"
+            ]
+          }
+        },
+        {
+          "lens": "trust_boundary",
+          "closure": {
+            "kind": "test",
+            "ref": "test/native_scope_test.rb",
+            "cases": [
+              "do not leak process values into the bridge or OS"
+            ]
+          }
+        },
+        {
+          "lens": "cost",
+          "closure": {
+            "kind": "accepted_risk",
+            "owner": "GPUI-14",
+            "reason": "Deliberate complete measurements can cost O(n); use lazy defaults. Host GPU latency is not measured by the memory driver."
+          }
+        },
+        {
+          "lens": "observability",
+          "closure": {
+            "kind": "test",
+            "ref": "test/native_scope_test.rb"
+          }
+        },
+        {
+          "lens": "reach",
+          "closure": {
+            "kind": "test",
+            "ref": "test/native_scope_test.rb",
+            "depth": "entrypoint",
+            "environment": "Ruby GPUI public entrypoints, CLI, native TestPlatform and installed packages without OS UI"
+          }
+        }
+      ]
+    },
+    {
+      "id": "REQ-SCOPE-6",
+      "title": "ScopeActions",
+      "source_ref": "docs/requirements/native-scope.allium#ScopeActions",
+      "origin": "agent_assumed",
+      "level": "L2",
+      "observation": {
+        "given": "A developer using the typed GPUI Gem or its native element guide",
+        "when": "dispatch named local actions through a nested tree",
+        "then": "typed actions honor propagation ownership and selector visibility"
+      },
+      "rows": [
+        {
+          "lens": "input_classes",
+          "closure": {
+            "kind": "test",
+            "ref": "test/native_scope_test.rb",
+            "cases": [
+              "typed payload and named filters",
+              "unknown or mismatched route"
+            ]
+          }
+        },
+        {
+          "lens": "state_order",
+          "closure": {
+            "kind": "test",
+            "ref": "test/native_scope_test.rb",
+            "cases": [
+              "capture before bubble",
+              "redraw detaches stale handlers"
+            ]
+          }
+        },
+        {
+          "lens": "dependency_failure",
+          "closure": {
+            "kind": "test",
+            "ref": "test/native_scope_test.rb",
+            "cases": [
+              "invalid ScopeActions input fails closed",
+              "a missing path or stale callback is not evidence of support"
+            ]
+          }
+        },
+        {
+          "lens": "trust_boundary",
+          "closure": {
+            "kind": "test",
+            "ref": "test/native_scope_test.rb",
+            "cases": [
+              "no arbitrary calls to user objects named by wire data"
+            ]
+          }
+        },
+        {
+          "lens": "cost",
+          "closure": {
+            "kind": "accepted_risk",
+            "owner": "GPUI-14",
+            "reason": "Deliberate complete measurements can cost O(n); use lazy defaults. Host GPU latency is not measured by the memory driver."
+          }
+        },
+        {
+          "lens": "observability",
+          "closure": {
+            "kind": "test",
+            "ref": "test/native_scope_test.rb"
+          }
+        },
+        {
+          "lens": "reach",
+          "closure": {
+            "kind": "test",
+            "ref": "test/native_scope_test.rb",
+            "depth": "entrypoint",
+            "environment": "Ruby GPUI public entrypoints, CLI, native TestPlatform and installed packages without OS UI"
+          }
+        }
+      ]
+    },
+    {
+      "id": "REQ-SCOPE-7",
+      "title": "ScopeStyle",
+      "source_ref": "docs/requirements/native-scope.allium#ScopeStyle",
+      "origin": "agent_assumed",
+      "level": "L2",
+      "observation": {
+        "given": "A developer using the typed GPUI Gem or its native element guide",
+        "when": "inspect a custom element throughout native layout",
+        "then": "owned style values and Ruby locations are available in the matching phases"
+      },
+      "rows": [
+        {
+          "lens": "input_classes",
+          "closure": {
+            "kind": "test",
+            "ref": "test/native_scope_test.rb",
+            "cases": [
+              "resolved dimensions colors and source line",
+              "invalid style rejected"
+            ]
+          }
+        },
+        {
+          "lens": "state_order",
+          "closure": {
+            "kind": "test",
+            "ref": "test/native_scope_test.rb",
+            "cases": [
+              "compare layout prepaint and paint",
+              "preserve changing style"
+            ]
+          }
+        },
+        {
+          "lens": "dependency_failure",
+          "closure": {
+            "kind": "test",
+            "ref": "test/native_scope_test.rb",
+            "cases": [
+              "invalid ScopeStyle input fails closed",
+              "a missing path or stale callback is not evidence of support"
+            ]
+          }
+        },
+        {
+          "lens": "trust_boundary",
+          "closure": {
+            "kind": "test",
+            "ref": "test/native_scope_test.rb",
+            "cases": [
+              "no mutable references into GPUI"
+            ]
+          }
+        },
+        {
+          "lens": "cost",
+          "closure": {
+            "kind": "accepted_risk",
+            "owner": "GPUI-14",
+            "reason": "Deliberate complete measurements can cost O(n); use lazy defaults. Host GPU latency is not measured by the memory driver."
+          }
+        },
+        {
+          "lens": "observability",
+          "closure": {
+            "kind": "test",
+            "ref": "test/native_scope_test.rb"
+          }
+        },
+        {
+          "lens": "reach",
+          "closure": {
+            "kind": "test",
+            "ref": "test/native_scope_test.rb",
+            "depth": "entrypoint",
+            "environment": "Ruby GPUI public entrypoints, CLI, native TestPlatform and installed packages without OS UI"
+          }
+        }
+      ]
+    },
+    {
+      "id": "REQ-SCOPE-8",
+      "title": "ScopeTips",
+      "source_ref": "docs/requirements/native-scope.allium#ScopeTips",
+      "origin": "agent_assumed",
+      "level": "L2",
+      "observation": {
+        "given": "A developer using the typed GPUI Gem or its native element guide",
+        "when": "hover or activate text ranges and ordinary controls",
+        "then": "typed rich tooltip and link handling preserve hover timing and UTF8 identity"
+      },
+      "rows": [
+        {
+          "lens": "input_classes",
+          "closure": {
+            "kind": "test",
+            "ref": "test/native_scope_test.rb",
+            "cases": [
+              "delayed tooltip content and link callbacks",
+              "invalid ranges"
+            ]
+          }
+        },
+        {
+          "lens": "state_order",
+          "closure": {
+            "kind": "test",
+            "ref": "test/native_scope_test.rb",
+            "cases": [
+              "leave and reenter",
+              "redraw retains correct link association"
+            ]
+          }
+        },
+        {
+          "lens": "dependency_failure",
+          "closure": {
+            "kind": "test",
+            "ref": "test/native_scope_test.rb",
+            "cases": [
+              "invalid ScopeTips input fails closed",
+              "a missing path or stale callback is not evidence of support"
+            ]
+          }
+        },
+        {
+          "lens": "trust_boundary",
+          "closure": {
+            "kind": "test",
+            "ref": "test/native_scope_test.rb",
+            "cases": [
+              "never expose a stale view as a Ruby object"
+            ]
+          }
+        },
+        {
+          "lens": "cost",
+          "closure": {
+            "kind": "accepted_risk",
+            "owner": "GPUI-14",
+            "reason": "Deliberate complete measurements can cost O(n); use lazy defaults. Host GPU latency is not measured by the memory driver."
+          }
+        },
+        {
+          "lens": "observability",
+          "closure": {
+            "kind": "test",
+            "ref": "test/native_scope_test.rb"
+          }
+        },
+        {
+          "lens": "reach",
+          "closure": {
+            "kind": "test",
+            "ref": "test/native_scope_test.rb",
+            "depth": "entrypoint",
+            "environment": "Ruby GPUI public entrypoints, CLI, native TestPlatform and installed packages without OS UI"
+          }
+        }
+      ]
+    },
+    {
+      "id": "REQ-SCOPE-9",
+      "title": "ScopeAccess",
+      "source_ref": "docs/requirements/native-scope.allium#ScopeAccess",
+      "origin": "agent_assumed",
+      "level": "L2",
+      "observation": {
+        "given": "A developer using the typed GPUI Gem or its native element guide",
+        "when": "act on real and synthetic accessibility nodes",
+        "then": "supported actions carry typed data and semantic children preserve identity"
+      },
+      "rows": [
+        {
+          "lens": "input_classes",
+          "closure": {
+            "kind": "test",
+            "ref": "test/native_scope_test.rb",
+            "cases": [
+              "action data and nested semantics",
+              "unsupported action data"
+            ]
+          }
+        },
+        {
+          "lens": "state_order",
+          "closure": {
+            "kind": "test",
+            "ref": "test/native_scope_test.rb",
+            "cases": [
+              "tree replacement invalidates old callbacks",
+              "active state consistent"
+            ]
+          }
+        },
+        {
+          "lens": "dependency_failure",
+          "closure": {
+            "kind": "test",
+            "ref": "test/native_scope_test.rb",
+            "cases": [
+              "invalid ScopeAccess input fails closed",
+              "a missing path or stale callback is not evidence of support"
+            ]
+          }
+        },
+        {
+          "lens": "trust_boundary",
+          "closure": {
+            "kind": "test",
+            "ref": "test/native_scope_test.rb",
+            "cases": [
+              "do not simulate OS delivery"
+            ]
+          }
+        },
+        {
+          "lens": "cost",
+          "closure": {
+            "kind": "accepted_risk",
+            "owner": "GPUI-14",
+            "reason": "Deliberate complete measurements can cost O(n); use lazy defaults. Host GPU latency is not measured by the memory driver."
+          }
+        },
+        {
+          "lens": "observability",
+          "closure": {
+            "kind": "test",
+            "ref": "test/native_scope_test.rb"
+          }
+        },
+        {
+          "lens": "reach",
+          "closure": {
+            "kind": "test",
+            "ref": "test/native_scope_test.rb",
+            "depth": "entrypoint",
+            "environment": "Ruby GPUI public entrypoints, CLI, native TestPlatform and installed packages without OS UI"
+          }
+        }
+      ]
+    },
+    {
+      "id": "REQ-SCOPE-10",
+      "title": "ScopeRows",
+      "source_ref": "docs/requirements/native-scope.allium#ScopeRows",
+      "origin": "agent_assumed",
+      "level": "L2",
+      "observation": {
+        "given": "A developer using the typed GPUI Gem or its native element guide",
+        "when": "measure and query a large variable height list",
+        "then": "measurement focus and geometry requests are independent of the former small batch limits"
+      },
+      "rows": [
+        {
+          "lens": "input_classes",
+          "closure": {
+            "kind": "test",
+            "ref": "test/native_scope_test.rb",
+            "cases": [
+              "more than 2048 measured rows and more than 128 queries",
+              "invalid indices"
+            ]
+          }
+        },
+        {
+          "lens": "state_order",
+          "closure": {
+            "kind": "test",
+            "ref": "test/native_scope_test.rb",
+            "cases": [
+              "geometry refreshes on remeasurement",
+              "focus follows splices"
+            ]
+          }
+        },
+        {
+          "lens": "dependency_failure",
+          "closure": {
+            "kind": "test",
+            "ref": "test/native_scope_test.rb",
+            "cases": [
+              "invalid ScopeRows input fails closed",
+              "a missing path or stale callback is not evidence of support"
+            ]
+          }
+        },
+        {
+          "lens": "trust_boundary",
+          "closure": {
+            "kind": "test",
+            "ref": "test/native_scope_test.rb",
+            "cases": [
+              "do not expose borrowed focus handles"
+            ]
+          }
+        },
+        {
+          "lens": "cost",
+          "closure": {
+            "kind": "accepted_risk",
+            "owner": "GPUI-14",
+            "reason": "Deliberate complete measurements can cost O(n); use lazy defaults. Host GPU latency is not measured by the memory driver."
+          }
+        },
+        {
+          "lens": "observability",
+          "closure": {
+            "kind": "test",
+            "ref": "test/native_scope_test.rb"
+          }
+        },
+        {
+          "lens": "reach",
+          "closure": {
+            "kind": "test",
+            "ref": "test/native_scope_test.rb",
+            "depth": "entrypoint",
+            "environment": "Ruby GPUI public entrypoints, CLI, native TestPlatform and installed packages without OS UI"
+          }
+        }
+      ]
+    },
+    {
+      "id": "REQ-SCOPE-11",
+      "title": "ScopeMedia",
+      "source_ref": "docs/requirements/native-scope.allium#ScopeMedia",
+      "origin": "agent_assumed",
+      "level": "L2",
+      "observation": {
+        "given": "A developer using the typed GPUI Gem or its native element guide",
+        "when": "provide pixel planes and transform named SVG data",
+        "then": "owned surface formats and explicit SVG sources use configurable easing by channel"
+      },
+      "rows": [
+        {
+          "lens": "input_classes",
+          "closure": {
+            "kind": "test",
+            "ref": "test/native_scope_test.rb",
+            "cases": [
+              "padded frames and custom curves",
+              "bad pitch or invalid data"
+            ]
+          }
+        },
+        {
+          "lens": "state_order",
+          "closure": {
+            "kind": "test",
+            "ref": "test/native_scope_test.rb",
+            "cases": [
+              "animation lifecycle across updates",
+              "match channels independently"
+            ]
+          }
+        },
+        {
+          "lens": "dependency_failure",
+          "closure": {
+            "kind": "test",
+            "ref": "test/native_scope_test.rb",
+            "cases": [
+              "invalid ScopeMedia input fails closed",
+              "a missing path or stale callback is not evidence of support"
+            ]
+          }
+        },
+        {
+          "lens": "trust_boundary",
+          "closure": {
+            "kind": "test",
+            "ref": "test/native_scope_test.rb",
+            "cases": [
+              "do not take foreign GPU pointers or load untrusted external assets"
+            ]
+          }
+        },
+        {
+          "lens": "cost",
+          "closure": {
+            "kind": "accepted_risk",
+            "owner": "GPUI-14",
+            "reason": "Deliberate complete measurements can cost O(n); use lazy defaults. Host GPU latency is not measured by the memory driver."
+          }
+        },
+        {
+          "lens": "observability",
+          "closure": {
+            "kind": "test",
+            "ref": "test/native_scope_test.rb"
+          }
+        },
+        {
+          "lens": "reach",
+          "closure": {
+            "kind": "test",
+            "ref": "test/native_scope_test.rb",
+            "depth": "entrypoint",
+            "environment": "Ruby GPUI public entrypoints, CLI, native TestPlatform and installed packages without OS UI"
+          }
+        }
+      ]
+    },
+    {
+      "id": "REQ-SCOPE-12",
+      "title": "ScopeText",
+      "source_ref": "docs/requirements/native-scope.allium#ScopeText",
+      "origin": "agent_assumed",
+      "level": "L2",
+      "observation": {
+        "given": "A developer using the typed GPUI Gem or its native element guide",
+        "when": "style runs and inspect shaped text outside fixed probe arrays",
+        "then": "typed runs and native layout queries respect wrapping fonts and UTF8 boundaries"
+      },
+      "rows": [
+        {
+          "lens": "input_classes",
+          "closure": {
+            "kind": "test",
+            "ref": "test/native_scope_test.rb",
+            "cases": [
+              "several fonts and wrapped layout",
+              "split UTF8 rejected"
+            ]
+          }
+        },
+        {
+          "lens": "state_order",
+          "closure": {
+            "kind": "test",
+            "ref": "test/native_scope_test.rb",
+            "cases": [
+              "probe measured layout",
+              "invalidate on redraw"
+            ]
+          }
+        },
+        {
+          "lens": "dependency_failure",
+          "closure": {
+            "kind": "test",
+            "ref": "test/native_scope_test.rb",
+            "cases": [
+              "invalid ScopeText input fails closed",
+              "a missing path or stale callback is not evidence of support"
+            ]
+          }
+        },
+        {
+          "lens": "trust_boundary",
+          "closure": {
+            "kind": "test",
+            "ref": "test/native_scope_test.rb",
+            "cases": [
+              "no leaked glyph or line pointers"
+            ]
+          }
+        },
+        {
+          "lens": "cost",
+          "closure": {
+            "kind": "accepted_risk",
+            "owner": "GPUI-14",
+            "reason": "Deliberate complete measurements can cost O(n); use lazy defaults. Host GPU latency is not measured by the memory driver."
+          }
+        },
+        {
+          "lens": "observability",
+          "closure": {
+            "kind": "test",
+            "ref": "test/native_scope_test.rb"
+          }
+        },
+        {
+          "lens": "reach",
+          "closure": {
+            "kind": "test",
+            "ref": "test/native_scope_test.rb",
+            "depth": "entrypoint",
+            "environment": "Ruby GPUI public entrypoints, CLI, native TestPlatform and installed packages without OS UI"
+          }
+        }
+      ]
+    },
+    {
+      "id": "REQ-SCOPE-13",
+      "title": "ScopeUniform",
+      "source_ref": "docs/requirements/native-scope.allium#ScopeUniform",
+      "origin": "agent_assumed",
+      "level": "L2",
+      "observation": {
+        "given": "A developer using the typed GPUI Gem or its native element guide",
+        "when": "decorate and inspect a virtualized uniform list",
+        "then": "native measurements and decoration content follow the visible range and logical top"
+      },
+      "rows": [
+        {
+          "lens": "input_classes",
+          "closure": {
+            "kind": "test",
+            "ref": "test/native_scope_test.rb",
+            "cases": [
+              "auto sizing and decorated rows",
+              "invalid dimensions"
+            ]
+          }
+        },
+        {
+          "lens": "state_order",
+          "closure": {
+            "kind": "test",
+            "ref": "test/native_scope_test.rb",
+            "cases": [
+              "flipped and fractional positions",
+              "decorations update on scroll"
+            ]
+          }
+        },
+        {
+          "lens": "dependency_failure",
+          "closure": {
+            "kind": "test",
+            "ref": "test/native_scope_test.rb",
+            "cases": [
+              "invalid ScopeUniform input fails closed",
+              "a missing path or stale callback is not evidence of support"
+            ]
+          }
+        },
+        {
+          "lens": "trust_boundary",
+          "closure": {
+            "kind": "test",
+            "ref": "test/native_scope_test.rb",
+            "cases": [
+              "reject stale frame access"
+            ]
+          }
+        },
+        {
+          "lens": "cost",
+          "closure": {
+            "kind": "accepted_risk",
+            "owner": "GPUI-14",
+            "reason": "Deliberate complete measurements can cost O(n); use lazy defaults. Host GPU latency is not measured by the memory driver."
+          }
+        },
+        {
+          "lens": "observability",
+          "closure": {
+            "kind": "test",
+            "ref": "test/native_scope_test.rb"
+          }
+        },
+        {
+          "lens": "reach",
+          "closure": {
+            "kind": "test",
+            "ref": "test/native_scope_test.rb",
+            "depth": "entrypoint",
+            "environment": "Ruby GPUI public entrypoints, CLI, native TestPlatform and installed packages without OS UI"
+          }
+        }
+      ]
+    },
+    {
+      "id": "REQ-SCOPE-14",
+      "title": "ScopeCredits",
+      "source_ref": "docs/requirements/native-scope.allium#ScopeCredits",
+      "origin": "agent_assumed",
+      "level": "L2",
+      "observation": {
+        "given": "A developer using the typed GPUI Gem or its native element guide",
+        "when": "install the source or native gem and open credits",
+        "then": "a dedicated credits file identifies verified sources and unresolved notices in both gems"
+      },
+      "rows": [
+        {
+          "lens": "input_classes",
+          "closure": {
+            "kind": "test",
+            "ref": "test/native_scope_test.rb",
+            "cases": [
+              "actual projects and all review flags",
+              "missing credits fails"
+            ]
+          }
+        },
+        {
+          "lens": "state_order",
+          "closure": {
+            "kind": "test",
+            "ref": "test/native_scope_test.rb",
+            "cases": [
+              "notice status follows exact lock versions",
+              "both artifacts agree"
+            ]
+          }
+        },
+        {
+          "lens": "dependency_failure",
+          "closure": {
+            "kind": "test",
+            "ref": "test/native_scope_test.rb",
+            "cases": [
+              "invalid ScopeCredits input fails closed",
+              "a missing path or stale callback is not evidence of support"
+            ]
+          }
+        },
+        {
+          "lens": "trust_boundary",
+          "closure": {
+            "kind": "test",
+            "ref": "test/native_scope_test.rb",
+            "cases": [
+              "never infer a copyright from authorship"
+            ]
+          }
+        },
+        {
+          "lens": "cost",
+          "closure": {
+            "kind": "accepted_risk",
+            "owner": "GPUI-14",
+            "reason": "Deliberate complete measurements can cost O(n); use lazy defaults. Host GPU latency is not measured by the memory driver."
+          }
+        },
+        {
+          "lens": "observability",
+          "closure": {
+            "kind": "test",
+            "ref": "test/native_scope_test.rb"
+          }
+        },
+        {
+          "lens": "reach",
+          "closure": {
+            "kind": "test",
+            "ref": "test/native_scope_test.rb",
+            "depth": "entrypoint",
+            "environment": "Ruby GPUI public entrypoints, CLI, native TestPlatform and installed packages without OS UI"
+          }
+        }
+      ]
+    },
+    {
+      "id": "REQ-SCOPE-15",
+      "title": "ScopeInventory",
+      "source_ref": "docs/requirements/native-scope.allium#ScopeInventory",
+      "origin": "agent_assumed",
+      "level": "L2",
+      "observation": {
+        "given": "A developer using the typed GPUI Gem or its native element guide",
+        "when": "look up any formerly scoped operation",
+        "then": "each of the eighty six names links to a tested route and explicit residual boundary"
+      },
+      "rows": [
+        {
+          "lens": "input_classes",
+          "closure": {
+            "kind": "test",
+            "ref": "test/native_scope_test.rb",
+            "cases": [
+              "upstream and crate extras",
+              "missing evidence or wrong totals rejected"
+            ]
+          }
+        },
+        {
+          "lens": "state_order",
+          "closure": {
+            "kind": "test",
+            "ref": "test/native_scope_test.rb",
+            "cases": [
+              "order independent classification",
+              "each declaration once"
+            ]
+          }
+        },
+        {
+          "lens": "dependency_failure",
+          "closure": {
+            "kind": "test",
+            "ref": "test/native_scope_test.rb",
+            "cases": [
+              "invalid ScopeInventory input fails closed",
+              "a missing path or stale callback is not evidence of support"
+            ]
+          }
+        },
+        {
+          "lens": "trust_boundary",
+          "closure": {
+            "kind": "test",
+            "ref": "test/native_scope_test.rb",
+            "cases": [
+              "no equivalence by label alone"
+            ]
+          }
+        },
+        {
+          "lens": "cost",
+          "closure": {
+            "kind": "accepted_risk",
+            "owner": "GPUI-14",
+            "reason": "Deliberate complete measurements can cost O(n); use lazy defaults. Host GPU latency is not measured by the memory driver."
+          }
+        },
+        {
+          "lens": "observability",
+          "closure": {
+            "kind": "test",
+            "ref": "test/native_scope_test.rb"
+          }
+        },
+        {
+          "lens": "reach",
+          "closure": {
+            "kind": "test",
+            "ref": "test/native_scope_test.rb",
+            "depth": "entrypoint",
+            "environment": "Ruby GPUI public entrypoints, CLI, native TestPlatform and installed packages without OS UI"
+          }
+        }
+      ]
+    }
+  ],
+  "contracts": [
+    "docs/requirements/native-scope.allium"
+  ]
+}

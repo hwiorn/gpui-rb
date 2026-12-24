@@ -1,0 +1,58 @@
+# frozen_string_literal: true
+
+# Load only after native_validate has been bound. The platform event loop must stay closed.
+require "gpui"
+
+features = GPUI::WindowFeatures.new(kind: :popup, display: 0, min_size: [200, 100], movable: false,
+                                    anchor: :bottom_right, offset: [-12, -12], background: :transparent)
+frame = GPUI::Session.new(size: [300, 160], features:) do |ui|
+  ui.native_view(:web, "Only text <article>", width: 280, height: 100)
+  ui.native_view(:text, "Editable", width: 280, height: 40)
+end.snapshot
+GPUI.send(:native_validate, frame)
+
+hidden = GPUI::Session.new(size: [250, 180], features: GPUI::WindowFeatures.new(show: false)) do |ui|
+  ui.text("Reveal after three seconds")
+end.snapshot
+GPUI.send(:native_validate, hidden)
+original = JSON.parse(hidden)
+original.dig("window", "features").delete("show")
+GPUI.send(:native_validate, JSON.generate(original))
+
+commands = [{ kind: "resize", width: 1, height: 65_535 }, { kind: "hide_application" }]
+GPUI.send(:native_validate_commands, commands.map { |command| JSON.generate(command) })
+[[0, 1], [-1, 2], [1, 65_536], [nil, 2], [2.0, 1], [1, "1"]].each do |width, height|
+  GPUI.send(:native_validate_commands, [JSON.generate(kind: "resize", width:, height:)])
+  abort "native command accepts invalid dimensions: #{[width, height].inspect}"
+rescue ArgumentError
+  next
+end
+
+checks = [
+  ->(data) { data.fetch("window").delete("size") },
+  ->(data) { data.dig("window", "features")["kind"] = "typo" },
+  ->(data) { data.dig("window", "features")["show"] = false },
+  ->(data) { data.dig("window", "features")["show"] = 0 },
+  ->(data) { data.dig("window", "features").merge!("kind" => "normal", "focus" => false, "show" => false) },
+  ->(data) { data.dig("window", "features")["display"] = -1 },
+  ->(data) { data.dig("window", "features")["position"] = [0, 0] },
+  ->(data) { data.dig("window", "features")["offset"] = [16_777_217, 0] },
+  ->(data) { data.dig("window", "features")["min_size"] = [0, 1] },
+  ->(data) { data.dig("children", 0)["id"] = 0 },
+  ->(data) { data.dig("children", 0)["content_type"] = "link" },
+  ->(data) { data.dig("children", 0)["content"] = "x" * 65_537 },
+  ->(data) { data.dig("children", 0)["content"] = "nul\0" },
+  ->(data) { data.dig("children", 1)["height"] = 0 },
+  ->(data) { data.dig("children", 1)["width"] = 65_536 }
+]
+checks.each_with_index do |change, index|
+  malformed = JSON.parse(frame)
+  change.call(malformed)
+  begin
+    GPUI.send(:native_validate, JSON.generate(malformed))
+  rescue ArgumentError
+    next
+  end
+  raise "native window/embedded validator accepted corruption #{index}"
+end
+puts "Native window features and embedded content: valid frame accepted; #{checks.length} invalid frames rejected"

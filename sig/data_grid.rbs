@@ -1,0 +1,35 @@
+module GPUI
+  class DataGrid
+    type key = String | Integer
+    type cell = key | Float
+    type row = Array[cell]
+    type direction = :asc | :desc
+
+    # In-memory rows with a unique string or integer key column. Formatters run on visible cells only.
+    def initialize: (Array[String] headers, rows: Array[row], ?key: Integer) ?{ (Integer, cell) -> String } -> void
+    attr_reader headers: Array[String]
+    def query: () -> String
+    def order: () -> Hash[Integer, direction]
+    def count: () -> Integer
+    def total: () -> Integer
+    def selected: () -> row?
+    def selected_key: () -> key?
+    def select: (key id) -> void
+    # Replace all records, retaining the selected key if still available.
+    def replace: (Array[row] rows) -> void
+    def update: (row replacement) -> void
+    def revision: () -> Integer
+    # Atomic by key; stale revisions and empty batches return false. Invalid batches raise.
+    def apply: (?insert: Array[row], ?update: Array[row], ?delete: Array[key], ?revision: Integer?) -> bool
+    def search: (String text) -> void
+    # Set the primary ordering or add a tie-breaker. Columns are zero-based.
+    def sort_by: (Integer column, ?direction: direction, ?append: bool) -> void
+    def reset: () -> void
+    def render: (Builder ui, height: Integer, widths: Array[Integer?]?, alignments: Array[column_alignment]?, focus_key: focus_key?) ?{ (row) -> void } -> Layout
+  end
+
+  class Builder
+    # Sortable columns over virtual rows. Arrow keys select; click or Enter activates the full record.
+    def data_grid: (DataGrid grid, ?height: Integer, ?widths: Array[Integer?]?, ?alignments: Array[column_alignment]?, ?focus_key: focus_key?) ?{ (DataGrid::row) -> void } -> Layout
+  end
+end

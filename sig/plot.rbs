@@ -1,0 +1,30 @@
+module GPUI
+  type ohlc = [coord, coord, coord, coord]
+
+  class Builder
+    # 2..4096 finite samples. Dimensions are pixels in 8..65535.
+    def line_plot: (Array[coord] values, width: Integer, height: Integer, ?color: String, ?grid: String?, ?cursor: Integer?, ?cursor_color: String) -> Canvas
+    # 1..1024 open/high/low/close samples. Volume must match length and be nonnegative.
+    def candlestick_plot: (Array[ohlc] bars, width: Integer, height: Integer, ?up: String, ?down: String,
+                           ?volume: Array[coord]?, ?grid: String?, ?cursor: Integer?, ?cursor_color: String) -> Canvas
+  end
+end
+
+module GPUI
+  class ChartViewport
+    # Positive sample count. Requested lengths clamp to configured bounds and available samples.
+    def initialize: (count: Integer, ?length: Integer, ?min_length: Integer, ?max_length: Integer) -> void
+    attr_accessor count: Integer
+    attr_reader length: Integer
+    attr_reader cursor: Integer
+    # Visible zero-based sample indices, exclusive upper bound.
+    def range: () -> Range[Integer]
+    def live?: () -> bool
+    # Signed sample offset. The newest window follows new samples automatically.
+    def pan: (Integer delta) -> self
+    def zoom: (Integer length) -> self
+    # Move the crosshair to a zero-based index within the visible window.
+    def seek: (Integer index) -> self
+    def live!: () -> self
+  end
+end

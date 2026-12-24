@@ -1,0 +1,37 @@
+module GPUI
+  class Split < Data
+    attr_reader position: State[Integer]
+    attr_reader axis: :horizontal | :vertical
+    attr_reader width: Integer
+    attr_reader height: Integer
+    attr_reader min_pane: Integer
+    attr_reader children: Array[element]
+    def bounded: (Integer value) -> Integer
+  end
+
+  class Viewport
+    def initialize: (Integer width, Integer height) -> void
+    # Snapshot of the current window size in logical pixels.
+    def size: () -> [Integer, Integer]
+    # Pass to GPUI.run(on_resize:) to track host resizes.
+    attr_reader on_resize: ^(Integer, Integer) -> void
+  end
+
+  class Builder
+    # Grow a column to the window, scrolling below the minimum dimensions.
+    # The block receives the column and its full working width and height.
+    def viewport: (Viewport view, ?min_width: Integer, ?min_height: Integer, ?gap: Integer, ?style: Style?) { (Builder, Integer, Integer) -> void } -> Layout
+    # Stack children at the center of the available space.
+    def center: (?gap: Integer, ?style: Style) { (Builder) -> void } -> Layout
+    # Equal fractional tracks (1..10000); defaults to one column and automatic rows.
+    # Use child styles such as column_start: 2, column_span: 3 to place a cell.
+    def grid: (?columns: Integer, ?rows: Integer?, ?gap: Integer, ?style: Style?) { (Builder) -> void } -> Layout
+    # Draggable divider between exactly two children. The state tracks the first pane in pixels.
+    def split: (State[Integer] position, ?axis: :horizontal | :vertical, ?width: Integer, ?height: Integer, ?min_pane: Integer) { (Builder) -> void } -> Split
+    # Fixed-height viewport. The default vertical direction preserves existing layout.
+    # A handle measures direct children. on_scroll receives changed native geometry after layout.
+    def scroll: (height: Integer, ?width: Integer?, ?axis: :horizontal | :vertical | :both, ?gap: Integer, ?style: Style?) { (Builder) -> void } -> Layout
+              | (height: Integer, ?width: Integer?, ?axis: :horizontal | :vertical | :both, ?gap: Integer, ?style: Style?,
+                 ?handle: ScrollHandle?, ?restrict_scroll_to_axis: bool, ?on_scroll: (^(ScrollSnapshot) -> void)?) { (Builder) -> void } -> (Layout | ScrollArea)
+  end
+end

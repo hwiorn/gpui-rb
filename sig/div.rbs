@@ -1,0 +1,31 @@
+module GPUI
+  type div_display = :block | :row | :column | :grid
+
+  class Div < Data
+    attr_reader display: div_display
+    attr_reader gap: Integer
+    attr_reader columns: Integer?
+    attr_reader rows: Integer?
+    attr_reader style: Style
+    attr_reader group: String?
+    attr_reader group_hover: String?
+    attr_reader tooltip: (String | Tooltip)?
+    attr_reader active: String?
+    attr_reader on_click: ((^() -> void) | (^(ClickEvent) -> void))?
+    attr_reader prepaint_order: (^(Integer) -> Array[Integer])?
+    attr_reader on_children_prepainted: (^(Array[PaintBounds]) -> void)?
+    attr_reader image_cache: (String | ImageProvider)?
+    attr_reader children: Array[element]
+  end
+
+  class Builder
+    # Block by default; :row / :column enable flex and gap. Set group_hover
+    # to an ancestor's group name to activate style.hover on group hover.
+    # Only :grid accepts columns: and rows: (default: one column, automatic rows).
+    # Buttons and inputs inside a clickable card keep their own pointer events.
+    def div: (?display: div_display, ?gap: Integer, ?style: Style?, ?group: String?, ?group_hover: String?,
+              ?columns: Integer, ?rows: Integer?,
+              ?image_cache: String | Symbol | ImageProvider, ?prepaint_order: ^(Integer) -> Array[Integer],
+              ?on_children_prepainted: ^(Array[PaintBounds]) -> void, ?tooltip: (String | Tooltip)?, ?active: String?, ?on_click: (^() -> void | ^(ClickEvent) -> void)?) ?{ (Builder) -> void } -> Div
+  end
+end

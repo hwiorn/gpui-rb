@@ -1,0 +1,26 @@
+module GPUI
+  class Calendar
+    class Day < Data
+      attr_reader date: String
+      attr_reader selected: bool
+      attr_reader enabled: bool
+    end
+    type day_style = ^(Day) -> Style?
+
+    # Proleptic Gregorian date and optional inclusive bounds, all YYYY-MM-DD.
+    def initialize: (String value, ?min: String?, ?max: String?) -> void
+    def value: () -> String
+    # Visible YYYY-MM, independent of the selected day.
+    def month: () -> String
+    # Show the date and return whether the selection changed.
+    def select: (String iso) -> bool
+    # Move the visible month without selecting a different day.
+    def move: (Integer months) -> bool
+    def render: (Builder ui, ?day_style: day_style?) ?{ (String) -> void } -> Layout
+  end
+
+  class Builder
+    # Inline calendar. Yields YYYY-MM-DD only when the user changes the selection.
+    def date_picker: (Calendar calendar, ?day_style: Calendar::day_style?) ?{ (String) -> void } -> Layout
+  end
+end
