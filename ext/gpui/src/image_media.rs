@@ -84,6 +84,15 @@ pub(super) fn encoded(hex: &str) -> Result<Arc<Image>, &'static str> {
         && data.ends_with(b";")
     {
         ImageFormat::Gif
+    } else if data.starts_with(b"II*\0") || data.starts_with(b"MM\0*") {
+        ImageFormat::Tiff
+    } else if data.starts_with(b"\0\0\x01\0") {
+        ImageFormat::Ico
+    } else if matches!(
+        data.as_slice(),
+        [b'P', b'1'..=b'7', b' ' | b'\t'..=b'\r', ..]
+    ) {
+        ImageFormat::Pnm
     } else {
         return Err("unsupported encoded image");
     };

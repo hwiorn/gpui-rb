@@ -247,7 +247,139 @@ class NativeDetailsPlatformTest < Minitest::Test
     assert_operator row.call(:min_content), :>, row.call(nil)
   end
 
+  MARK = '<svg viewBox="0 0 10 10"><path d="M0 0h10v10z"/></svg>'
+
+  # One red pixel in each format.
+  RED = {
+    pnm: "P6 1 1 255\n\xFF\x00\x00".b,
+    tiff: ("II*\0".b + [8, 9].pack("Vv") + [[256, 3, 1, 1], [257, 3, 1, 1], [258, 3, 1, 8], [259, 3, 1, 1], [262, 3, 1, 2], [273, 4, 1, 122],
+                                            [277, 3, 1, 3], [278, 3, 1, 1], [279, 4, 1, 3]].map { |entry| entry.pack("vvVV") }.join + [0].pack("V") + "\xFF\0\0".b),
+    ico: ([0, 1, 1].pack("v3") + [1, 1, 0, 0, 1, 32, 48, 22].pack("C4v2V2") + [40, 1, 2, 1, 32, 0, 0, 0, 0, 0, 0].pack("VVVvvV6") +
+          "\0\0\xFF\xFF".b + "\0\0\0\0")
+  }.freeze
+
+  # allium:GPUI/ImageFormats
+  def test_more_image_formats_are_painted
+    RED.each do |name, bytes|
+      _, reported = capture_subprocess_io do
+        assert_equal 1, paint { |pen| pen.image(0, 0, 20, 20, bytes) }.fetch("color_sprites"), name
+        view = ->(ui) { ui.image_bytes(bytes, style: GPUI.style(width: 20, height: 20)) }
+        element = with_window(view) { |frames| JSON.parse(GPUI.test_draw_windows(frames, true)).first }
+        assert_equal 1, element.fetch("color_sprites"), name
+      end
+      assert_empty reported, name
+    end
+  end
+
+  # allium:GPUI/ObliqueText
+  def test_oblique_text_is_its_own_style
+    width = ->(italic) { draw { |ui| ui.text("x", size: 20, style: GPUI.style(italic:)) }.fetch("glyphs").last.fetch("box")[2] }
+    upright, italic, oblique = [false, true, :oblique].map(&width)
+    assert_equal 3, [upright, italic, oblique].uniq.length
+  end
+
+  # allium:GPUI/ClickPlace
+  def test_mouse_clicks_know_their_place
+    seen = []
+    view = lambda do |ui|
+      note = ->(click) { seen << [click.x, click.y, click.key, click.first_focus] }
+      ui.div(style: GPUI.style(width: 100, height: 100), on_click: note) { |box| box.text("x") }
+    end
+    steps = [["down", "left", 20, 30], ["up", "left", 21, 32], ["double", "left", 40, 50], ["up", "left", 40, 50]]
+    with_window(view) { |frames| GPUI.test_mouse_trace(frames, JSON.generate(steps)) }
+    assert_equal [[21, 32, nil, false], [40, 50, nil, true]], seen
+  end
+
+  # allium:GPUI/CanvasBorder
+  def test_canvas_boxes_paint_their_border
+    edges = lambda do |&pen|
+      # GPUI paints a bordered box in strips that repeat its bounds and widths.
+      paint(&pen).fetch("boxes").map { |box| box.values_at("box", "border", "dashed", "border_alpha") }.select { |box| box[1].any?(&:positive?) }.uniq
+    end
+    assert_empty edges.call { |pen| pen.rect(5, 5, 20, 20, fill: "#ffffff", radius: 4) }
+    # Two device pixels for each logical pixel.
+    assert_equal [[[10, 10, 40, 40], [2, 0, 4, 6], true, 0.5]],
+                 edges.call { |pen| pen.rect(5, 5, 20, 20, border_width: [1, 0, 2, 3], border_color: "#0000ff", border_style: :dashed, opacity: 0.5) }
+    assert_equal [[[10, 10, 40, 40], [2, 2, 2, 2], false, 1]],
+                 edges.call { |pen| pen.rect(5, 5, 20, 20, fill: "#ffffff", radius: 4, border_width: 1, border_color: "#0000ff") }
+  end
+
+  # allium:GPUI/CanvasTextDecoration
+  # allium:GPUI/CanvasUnderline
+  def test_canvas_lines_are_painted
+    lines = ->(&pen) { paint(&pen).fetch("lines") }
+    label = lambda do |**options|
+      found = lines.call { |pen| pen.text(0, 0, "abc", color: "#ffffff", **options) }
+      options.empty? ? assert_empty(found) : assert_equal(1, found.length)
+      found.first
+    end
+    label.call
+    under = label.call(decoration: :underline, decoration_style: :wavy, decoration_width: 2, decoration_color: "#ff0000", opacity: 0.5)
+    through = label.call(decoration: :strikethrough)
+    assert_equal [4, true, [0, 1, 0.5], 0.5], under.values_at("thickness", "wavy", "color", "alpha")
+    assert_equal [2, false, [0, 0, 1], 1], through.values_at("thickness", "wavy", "color", "alpha")
+    assert_operator under.fetch("box")[1], :>, through.fetch("box")[1]
+    free = lines.call { |pen| pen.underline(3, 30, 20, color: "#0000ff", thickness: 2, opacity: 0.5) }.first
+    assert_equal [[6, 60, 40, 4], false, 0.5], free.values_at("box", "wavy", "alpha")
+    assert lines.call { |pen| pen.underline(3, 40, 20, color: "#0000ff", wavy: true) }.first.fetch("wavy")
+  end
+
+  # allium:GPUI/CanvasSvg
+  def test_canvas_svgs_are_painted
+    plain, turned = paint do |pen|
+      pen.svg(5, 6, 20, 20, MARK, color: "#0000ff")
+      pen.svg(5, 6, 20, 20, MARK, color: "#0000ff", rotation: 90, opacity: 0.5)
+    end.fetch("glyphs")
+    assert_equal [[10, 12, 40, 40], 1], plain.values_at("box", "alpha")
+    assert_equal 0.5, turned.fetch("alpha")
+    assert_equal [1, 0, 0, 1, 0, 0], plain.fetch("transform")
+    tall = paint { |pen| pen.svg(0, 0, 20, 20, MARK.sub("0 0 10 10", "0 0 10 100"), color: "#0000ff") }.fetch("glyphs").first
+    assert_equal [18, 0, 4, 40], tall.fetch("box"), "a tall mark stays inside its box"
+    # A quarter turn around the middle of the box, 30,32 in device pixels.
+    [0, -1, 1, 0, 62, 2].zip(turned.fetch("transform")) { |expected, actual| assert_in_delta expected, actual, 0.01 }
+  end
+
+  # allium:GPUI/CanvasSvg
+  def test_thin_svgs_do_not_vanish_between_pixels
+    _, reported = capture_subprocess_io do
+      # 0.8 device pixels wide, with both edges nearest to the same pixel line.
+      boxes = paint { |pen| pen.svg(0, 0, 20, 20, MARK.sub("0 0 10 10", "0 0 2 100"), color: "#0000ff") }.fetch("glyphs").map { |mark| mark.fetch("box") }
+      assert_equal [1], boxes.map { |box| box[2] }
+    end
+    assert_empty reported
+  end
+
+  # allium:GPUI/CanvasSvg
+  def test_svgs_that_cannot_be_painted_are_quiet
+    line = MARK.sub("0 0 10 10", "0 0 1000 1")
+    _, reported = capture_subprocess_io do
+      assert_empty paint { |pen| pen.svg(0, 0, 20, 20, line, color: "#0000ff"); pen.svg(0, 0, 0.01, 0.01, MARK, color: "#0000ff") }.fetch("glyphs")
+    end
+    assert_empty reported
+  end
+
+  # allium:GPUI/CanvasLayer
+  def test_canvas_layers_are_painted_above
+    line = ->(pen) { pen.underline(0, 5, 20, color: "#111111") }
+    cover = ->(pen) { pen.rect(0, 0, 20, 20, fill: "#222222") }
+    orders = lambda do |&pen|
+      scene = paint(&pen)
+      box = scene.fetch("boxes").find { |found| found.fetch("box")[2] == 40 }
+      [box.fetch("order"), scene.fetch("lines").first.fetch("order")]
+    end
+    box, under = orders.call { |pen| line.call(pen); pen.layer { |inner| cover.call(inner) } }
+    assert_operator box, :>, under, "a layer covers what came before it"
+    box, under = orders.call { |pen| pen.layer { |inner| line.call(inner) }; cover.call(pen) }
+    assert_operator box, :>, under, "later shapes cover the layer"
+    box, under = orders.call { |pen| pen.layer { |inner| line.call(inner); cover.call(inner) } }
+    assert_equal box, under, "one layer is one batch, painted by kind"
+    sizes = paint { |pen| pen.layer { |inner| [10, 30, 20].each { |side| inner.rect(0, 0, side, side, fill: "#111111") } } }
+    assert_equal [20, 60, 40], sizes.fetch("boxes").last(3).map { |found| found.fetch("box")[2] }
+  end
+
   private
+
+  def paint(&pen) = draw { |ui| ui.canvas(width: 50, height: 50, &pen) }
 
   def png(width, height, row, color)
     chunk = ->(name, data) { [data.bytesize].pack("N") + name + data + [Zlib.crc32(name + data)].pack("N") }

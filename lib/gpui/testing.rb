@@ -233,13 +233,19 @@ module GPUI
         dispatch { @session.snapshot(link.fetch("id")) }
       end
 
-      def press(label, occurrence: nil, click_count: 1, shift: false, alt: false, control: false, platform: false, keyboard: false)
+      def press(label, occurrence: nil, click_count: 1, shift: false, alt: false, control: false, platform: false,
+                x: nil, y: nil, first_focus: false, **cause)
         raise ArgumentError, "invalid click count" unless click_count.is_a?(Integer) && click_count.positive?
+        raise ArgumentError, "unknown keyword: #{(cause.keys - %i[keyboard key]).first.inspect}" unless (cause.keys - %i[keyboard key]).empty?
+        raise TypeError, "expected boolean first_focus" unless [true, false].include?(first_focus)
+        raise TypeError, "expected numeric x and y" unless [x, y].compact.all? { |value| value.is_a?(Integer) || value.is_a?(Float) }
+        raise ArgumentError, "expected finite x and y" unless [x, y].compact.all?(&:finite?)
+        raise ArgumentError, "expected both x and y" unless x.nil? == y.nil?
 
         button = find_control("button", "label", label, occurrence)
         raise ArgumentError, "disabled button: #{label}" if button["disabled"]
 
-        click = ClickEvent.new(click_count:, shift:, alt:, control:, platform:, keyboard:)
+        click = ClickEvent.new(click_count:, shift:, alt:, control:, platform:, x:, y:, first_focus:, **cause)
         dispatch { @session.snapshot(button.fetch("id"), click) }
       end
 

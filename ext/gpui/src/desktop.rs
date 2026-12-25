@@ -158,12 +158,17 @@ enum Command {
     FontNames {
         ticket: u64,
     },
+    WarmFonts {
+        families: Vec<String>,
+        weight: Weight,
+        italic: fonts::Slant,
+    },
     FontMetrics {
         ticket: u64,
         family: String,
         size: NonZeroU16,
         weight: Weight,
-        italic: bool,
+        italic: fonts::Slant,
     },
     MeasureText {
         ticket: u64,
@@ -171,11 +176,14 @@ enum Command {
         family: Option<String>,
         size: NonZeroU16,
         weight: Weight,
-        italic: bool,
+        italic: fonts::Slant,
     },
     CancelDrag,
     DragCursor {
         cursor: crate::style_details::Cursor,
+    },
+    WindowCursor {
+        cursor: Option<crate::style_details::Cursor>,
     },
     StartMove,
     InputRegion {
@@ -429,6 +437,7 @@ pub(super) struct Services {
     pub(super) events: Vec<Subscription>,
     pub(super) intercept: Option<Subscription>,
     pub(super) chords: chord::Chords,
+    pub(super) cursor: Option<gpui::CursorStyle>,
 }
 
 fn keep_awake(
@@ -503,6 +512,32 @@ fn pixels(bounds: Bounds<Pixels>) -> [i32; 4] {
 }
 
 fn window_info(window: &Window, cx: &App) -> Value {
+    let current = pixels(window.bounds());
+    let special = window.is_maximized() || window.is_fullscreen() || window.is_simple_fullscreen();
+    // X11, and macOS for a zoomed window, answer with the current bounds. That is no place to return to.
+    let restore =
+        Some(pixels(window.window_bounds().get_bounds())).filter(|&old| !special || old != current);
+    // Only an ordinary window has space around it for a shadow.
+    let inner = if special {
+        current
+    } else {
+        pixels(window.inner_window_bounds().get_bounds())
+    };
+    let (decorations, tiled) = match window.window_decorations() {
+        gpui::Decorations::Server => ("server", Vec::new()),
+        gpui::Decorations::Client { tiling } => (
+            "client",
+            [
+                (tiling.top, "top"),
+                (tiling.right, "right"),
+                (tiling.bottom, "bottom"),
+                (tiling.left, "left"),
+            ]
+            .into_iter()
+            .filter_map(|(touches, edge)| touches.then_some(edge))
+            .collect(),
+        ),
+    };
     let [x, y, width, height] = pixels(window.bounds());
     let current = window.display(cx).map(|display| display.id());
     let display = cx
@@ -517,6 +552,8 @@ fn window_info(window: &Window, cx: &App) -> Value {
         "refresh_rate": window.refresh_interval(cx).map(|frame| 1. / frame.as_secs_f64()),
         "tab_bar": window.tab_bar_visible(), "prompting": window.has_active_prompt(),
         "accessible": window.is_a11y_active(), "borderless": window.is_simple_fullscreen(),
+        "restore": restore, "inner": inner,
+        "decorations": decorations, "tiled": tiled,
     })
 }
 
@@ -857,6 +894,11 @@ impl Command {
                 let names = cx.text_system().all_font_names();
                 reply(view.route, ticket, Ok(names.into()))?;
             }
+            Self::WarmFonts {
+                families,
+                weight,
+                italic,
+            } => fonts::warm(families, weight, italic, cx),
             Self::FontMetrics {
                 ticket,
                 family,
@@ -887,6 +929,10 @@ impl Command {
             Self::DragCursor { cursor } => {
                 // Without a drag there is no cursor to change.
                 cx.set_active_drag_cursor_style(cursor.into(), window);
+            }
+            Self::WindowCursor { cursor } => {
+                view.services.cursor = cursor.map(Into::into);
+                cx.notify();
             }
             Self::CancelDrag => {
                 cx.stop_active_drag(window);
@@ -1039,9 +1085,21 @@ impl Command {
                     .detach();
             }
             Self::CopyImage { bytes } => {
-                cx.write_to_clipboard(ClipboardItem::new_image(
-                    image_media::encoded(&bytes)?.as_ref(),
-                ));
+                let image = image_media::encoded(&bytes)?;
+                // Clipboards have no name for these, and Windows would drop them silently.
+                if matches!(
+                    image.format,
+                    gpui::ImageFormat::Ico | gpui::ImageFormat::Pnm
+                ) {
+                    match image_provider::to_png(&image.bytes) {
+                        Ok(png) => cx.write_to_clipboard(ClipboardItem::new_image(
+                            &gpui::Image::from_bytes(gpui::ImageFormat::Png, png),
+                        )),
+                        Err(reason) => eprintln!("GPUI copied image: {reason}"),
+                    }
+                } else {
+                    cx.write_to_clipboard(ClipboardItem::new_image(image.as_ref()));
+                }
             }
             Self::PasteImage { ticket } => {
                 let item = cx.read_from_clipboard();

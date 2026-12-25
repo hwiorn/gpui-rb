@@ -51,9 +51,9 @@ module GPUI
     def image_content: (?style: Style?, ?gap: Integer) { (Builder) -> void } -> ImageStatus
     # Noninteractive loading/fallback column of 1..4 text lines without ids.
     def image_status: (?style: Style?, ?gap: Integer) { (_ImageStatusBuilder) -> void } -> ImageStatus
-    # Owned encoded PNG, JPEG, GIF, BMP or WebP, up to 4 MiB. No path or URL resolution.
+    # Owned encoded PNG, JPEG, GIF, BMP, WebP, TIFF, ICO or PNM, up to 4 MiB. No path or URL resolution.
     def image_bytes: (String bytes, ?cache: ImageProvider?, ?style: Style?, ?image_style: ImageStyle, ?fit: image_fit, ?grayscale: bool, ?loading: image_status?, ?fallback: image_status?) -> ImageBytes
-    # Load local PNG, JPEG, GIF, BMP or WebP. Set width and height via GPUI.style.
+    # Load local PNG, JPEG, GIF, BMP, WebP, TIFF, ICO or PNM. Set width and height via GPUI.style.
     def image: (String path, ?style: Style?, ?image_style: ImageStyle, ?fit: image_fit, ?grayscale: bool, ?loading: image_status?, ?fallback: image_status?, ?cache: (String | Symbol)?) -> Image
              | (String path, registry: ImageRegistry, ?style: Style?, ?image_style: ImageStyle, ?fit: image_fit, ?grayscale: bool, ?loading: image_status?, ?fallback: image_status?, ?cache: ImageProvider?) -> (Image | ImageBytes)
              | ((String | Symbol) name, cache: ImageProvider, ?registry: ImageRegistry, ?style: Style?, ?image_style: ImageStyle, ?fit: image_fit, ?grayscale: bool, ?loading: image_status?, ?fallback: image_status?) -> (Image | ImageBytes)

@@ -15,7 +15,7 @@ module GPUI
       # Activate an inline link by label without opening a URL.
       def press_link: (String label, ?occurrence: Integer) -> self
       # Press a button by exact label. Duplicate labels require a zero-based occurrence.
-      def press: (String label, ?occurrence: Integer, ?click_count: Integer, ?shift: bool, ?alt: bool, ?control: bool, ?platform: bool, ?keyboard: bool) -> self
+      def press: (String label, ?occurrence: Integer, ?click_count: Integer, ?shift: bool, ?alt: bool, ?control: bool, ?platform: bool, ?keyboard: bool, ?x: (Integer | Float)?, ?y: (Integer | Float)?, ?key: (:enter | :space)?, ?first_focus: bool) -> self
       # Replace the content of an editable input by exact placeholder.
       def fill: (String placeholder, String value) -> self
       def submit: (String placeholder) -> self

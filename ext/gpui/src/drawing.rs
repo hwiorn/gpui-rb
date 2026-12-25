@@ -1,6 +1,8 @@
 use gpui::{prelude::*, *};
 use serde::Deserialize;
 
+#[path = "drawing_marks.rs"]
+mod drawing_marks;
 #[path = "drawing_path.rs"]
 mod drawing_path;
 
@@ -23,6 +25,13 @@ enum Shape {
         #[serde(deserialize_with = "read_shapes")]
         shapes: Vec<Shape>,
     },
+    /// One batch above the shapes before it.
+    Layer {
+        #[serde(deserialize_with = "read_shapes")]
+        shapes: Vec<Shape>,
+    },
+    Svg(drawing_marks::Icon),
+    Underline(drawing_marks::Underline),
     Text(Label),
     Path(drawing_path::Outline),
     Polyline {
@@ -44,7 +53,8 @@ enum Shape {
     Rect {
         #[serde(flatten)]
         area: PaintBox,
-        color: u32,
+        color: Option<u32>,
+        border: Option<drawing_marks::Border>,
         #[serde(default = "opaque")]
         opacity: f64,
     },
@@ -257,8 +267,17 @@ fn read_shapes<'de, D: serde::Deserializer<'de>>(decoder: D) -> Result<Vec<Shape
             Shape::Rect {
                 area,
                 color,
+                border,
                 opacity,
-            } => area.valid() && *color <= 0xffffff && (0.0..=1.).contains(opacity),
+            } => {
+                area.valid()
+                    && (color.is_some() || border.is_some())
+                    && color.is_none_or(|color| color <= 0xffffff)
+                    && border.as_ref().is_none_or(drawing_marks::Border::valid)
+                    && (0.0..=1.).contains(opacity)
+            }
+            Shape::Svg(icon) => icon.valid(),
+            Shape::Underline(line) => line.valid(),
             Shape::Gradient { area, ramp } => area.valid() && ramp.valid(),
             Shape::GradientPolygon { ramp, .. } => ramp.valid(),
             Shape::Pattern {
@@ -353,6 +372,7 @@ struct WireLabel {
     align: Alignment,
     #[serde(default)]
     overflow: Overflow,
+    decoration: Option<drawing_marks::Decoration>,
 }
 
 impl TryFrom<WireLabel> for Label {
@@ -366,6 +386,7 @@ impl TryFrom<WireLabel> for Label {
                 .any(|c| c.is_control() || matches!(c, '\u{2028}' | '\u{2029}'))
             || !(1..=256).contains(&label.size)
             || label.color > 0xffffff
+            || label.decoration.as_ref().is_some_and(|line| !line.valid())
             || match label.width {
                 Some(width) => width as f32 <= 0. || width > MAX_COORD,
                 None => {
@@ -449,8 +470,18 @@ impl Drawing {
                     };
                     window.with_content_mask(Some(mask), |window| inner.paint(bounds, window, cx));
                 }
+                Shape::Layer { shapes } => {
+                    let inner = Drawing {
+                        width: self.width,
+                        height: self.height,
+                        shapes,
+                    };
+                    window.paint_layer(|window| inner.paint(bounds, window, cx));
+                }
+                Shape::Svg(icon) => icon.paint(window, bounds.origin, cx),
+                Shape::Underline(line) => line.paint(window, bounds.origin),
                 Shape::Text(Label(label)) => {
-                    let run = TextRun {
+                    let mut run = TextRun {
                         len: label.content.len(),
                         font: window.text_style().font(),
                         color: rgb(label.color).opacity(label.opacity as f32).into(),
@@ -458,6 +489,9 @@ impl Drawing {
                         underline: None,
                         strikethrough: None,
                     };
+                    if let Some(line) = &label.decoration {
+                        line.apply(&mut run, label.opacity as f32);
+                    }
                     let height = px(label.size.into());
                     let width = label.width.map(|width| px(width as f32));
                     let origin = at(label.x as f32, label.y as f32);
@@ -527,9 +561,19 @@ impl Drawing {
                 Shape::Rect {
                     area,
                     color,
+                    border,
                     opacity,
                 } => {
-                    area.paint(window, bounds.origin, rgb(color).opacity(opacity as f32));
+                    let opacity = opacity as f32;
+                    let background = color.map_or_else(transparent_black, |color| {
+                        rgb(color).opacity(opacity).into()
+                    });
+                    let quad =
+                        fill(area.bounds(bounds.origin), background).corner_radii(area.corners());
+                    window.paint_quad(match &border {
+                        Some(border) => border.apply(quad, opacity),
+                        None => quad,
+                    });
                 }
                 Shape::Gradient { area, ramp } => {
                     area.paint(window, bounds.origin, ramp.background());

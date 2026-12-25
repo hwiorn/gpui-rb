@@ -24,8 +24,19 @@ module GPUI
     attr_reader accessible: bool
     # Borderless fullscreen. macOS only.
     attr_reader borderless: bool
+    # x, y, width and height the window returns to when it is no longer maximized or fullscreen. nil when
+    # the system does not tell: a maximized window on macOS, and both states on X11.
+    attr_reader restore: [Integer, Integer, Integer, Integer]?
+    # The window without the space for a shadow the application draws, which only Linux has.
+    attr_reader inner: [Integer, Integer, Integer, Integer]?
+    # Who draws the frame. A Linux compositor may refuse what WindowFeatures asked for.
+    attr_reader decorations: :server | :client
+    # Edges that touch another window or the screen edge. Linux only, with :client decorations.
+    attr_reader tiled: Array[:top | :right | :bottom | :left]
     def self.new: (x: Integer, y: Integer, width: Integer, height: Integer, scale_factor: Float, display: Integer?,
-                   active: bool, fullscreen: bool, maximized: bool, appearance: :light | :dark, ?refresh_rate: Float?, ?tab_bar: bool, ?prompting: bool, ?accessible: bool, ?borderless: bool) -> instance
+                   active: bool, fullscreen: bool, maximized: bool, appearance: :light | :dark, ?refresh_rate: Float?, ?tab_bar: bool, ?prompting: bool, ?accessible: bool, ?borderless: bool,
+                   ?restore: [Integer, Integer, Integer, Integer]?, ?inner: [Integer, Integer, Integer, Integer]?, ?decorations: :server | :client,
+                   ?tiled: Array[:top | :right | :bottom | :left]) -> instance
   end
 
   class DisplayInfo < Data
@@ -93,7 +104,9 @@ module GPUI
     attr_reader em_width: Float?
     attr_reader digit_width: Float?
     attr_reader units_per_em: Integer
-    def self.new: (family: String, size: Integer, ascent: Float, descent: Float, cap_height: Float, x_height: Float, em_width: Float?, digit_width: Float?, units_per_em: Integer) -> FontMetrics
+    # The box around every glyph of the font: left, bottom, width and height. The baseline is 0 and up is positive.
+    attr_reader glyph_box: [Float, Float, Float, Float]?
+    def self.new: (family: String, size: Integer, ascent: Float, descent: Float, cap_height: Float, x_height: Float, em_width: Float?, digit_width: Float?, units_per_em: Integer, ?glyph_box: [Float, Float, Float, Float]?) -> FontMetrics
   end
 
   class TextSize < Data
@@ -138,11 +151,12 @@ module GPUI
     def inspect: () -> String
     def copy: (String text, ?metadata: String?) -> void
     def paste: () { (String?) -> void } -> void
-    # Copy encoded PNG, JPEG, GIF, BMP or WebP bytes, up to 4 MiB.
-    # On Linux only this application can paste the image. Windows converts BMP and
-    # WebP to PNG for other programs.
+    # Copy encoded PNG, JPEG, GIF, BMP, WebP, TIFF, ICO or PNM bytes, up to 4 MiB.
+    # ICO and PNM are copied as
+    # PNG; a damaged one is reported on stderr and leaves the clipboard alone. On Linux only this
+    # application can paste the image. Windows also offers BMP, WebP and TIFF as PNG.
     def copy_image: (String | ImageAsset image) -> void
-    # nil without a PNG, JPEG, GIF, BMP or WebP image of at most 4 MiB. When a program
+    # nil without a PNG, JPEG, GIF, BMP, WebP, TIFF, ICO or PNM image of at most 4 MiB. When a program
     # offers text or files together with an image, macOS and Wayland can report only
     # those. Windows screenshots can arrive as uncompressed bitmaps over the limit.
     def paste_image: () { (ImageAsset?) -> void } -> void
@@ -199,10 +213,14 @@ module GPUI
     def font_names: () { (Array[String] & Enumerable[String]) -> void } -> void
 
     # Read the metrics of a family, or nil if it is not available.
-    def font_metrics: (String family, size: Integer, ?weight: weight, ?italic: bool) { (FontMetrics?) -> void } -> void
+    def font_metrics: (String family, size: Integer, ?weight: weight, ?italic: bool | :oblique) { (FontMetrics?) -> void } -> void
+
+    # Load 1 to 64 families in the background, so the first text that uses them does not wait.
+    # An unknown family changes nothing.
+    def warm_fonts: (*String families, ?weight: weight, ?italic: bool | :oblique) -> void
 
     # Measure one line of text without drawing it. The default is the system font, not the window's style.
-    def measure_text: (String text, size: Integer, ?font: String?, ?weight: weight, ?italic: bool) { (TextSize) -> void } -> void
+    def measure_text: (String text, size: Integer, ?font: String?, ?weight: weight, ?italic: bool | :oblique) { (TextSize) -> void } -> void
 
     # Save the native window state: macOS only, nil elsewhere and in full screen.
     def window_state: () { (String?) -> void } -> void
@@ -245,6 +263,10 @@ module GPUI
 
     # Change the pointer during a drag. Without one, nothing happens.
     def drag_cursor=: (cursor shape) -> void
+
+    # One pointer shape for the whole window, such as a crosshair while picking. It wins over every
+    # element until it is nil again, but not over drag_cursor= during a drag.
+    def window_cursor=: (cursor? shape) -> void
 
     # Move the window with the pointer while a mouse button is held.
     def start_move: () -> void

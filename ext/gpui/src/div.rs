@@ -182,7 +182,15 @@ impl Container {
                             module
                                 .funcall::<_, _, Option<String>>(
                                     "dispatch_div_click",
-                                    (view.route, token, event.count, event.flags, event.keyboard),
+                                    (
+                                        view.route,
+                                        token,
+                                        event.count,
+                                        event.flags,
+                                        event.key,
+                                        event.place,
+                                        event.first,
+                                    ),
                                 )
                                 .map_err(|e| e.to_string())
                         });

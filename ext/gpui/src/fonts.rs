@@ -2,6 +2,7 @@ use super::weight::Weight;
 use gpui::{
     App, Font, FontStyle, SharedString, TextRun, Window, font, font_name_with_fallbacks, px,
 };
+use serde::Deserialize;
 use serde_json::{Value, json};
 use std::borrow::Cow;
 use std::io::Read;
@@ -128,14 +129,46 @@ fn real_name(family: &str) -> &str {
     font_name_with_fallbacks(family, system)
 }
 
-fn styled(family: SharedString, weight: Weight, italic: bool) -> Font {
+#[derive(Clone, Copy, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub(super) enum Named {
+    Oblique,
+}
+
+/// Upright or italic as a flag, or a named slant.
+#[derive(Clone, Copy, Deserialize)]
+#[serde(untagged)]
+pub(super) enum Slant {
+    Italic(bool),
+    Named(Named),
+}
+
+impl From<Slant> for FontStyle {
+    fn from(slant: Slant) -> Self {
+        match slant {
+            Slant::Italic(false) => Self::Normal,
+            Slant::Italic(true) => Self::Italic,
+            Slant::Named(Named::Oblique) => Self::Oblique,
+        }
+    }
+}
+
+/// Load families away from the window, because a font file can be large.
+pub(super) fn warm(families: Vec<String>, weight: Weight, slant: Slant, cx: &App) {
+    let system = cx.text_system().clone();
+    let fonts: Vec<Font> = families
+        .into_iter()
+        .map(|family| styled(family.into(), weight, slant))
+        .collect();
+    cx.background_executor()
+        .spawn(async move { system.prewarm_fonts(&fonts) })
+        .detach();
+}
+
+fn styled(family: SharedString, weight: Weight, slant: Slant) -> Font {
     Font {
         weight: weight.font(),
-        style: if italic {
-            FontStyle::Italic
-        } else {
-            FontStyle::Normal
-        },
+        style: slant.into(),
         ..font(family)
     }
 }
@@ -145,7 +178,7 @@ pub(super) fn metrics(
     family: &str,
     size: NonZeroU16,
     weight: Weight,
-    italic: bool,
+    italic: Slant,
     cx: &App,
 ) -> Value {
     let system = cx.text_system();
@@ -160,6 +193,14 @@ pub(super) fn metrics(
         return Value::Null;
     }
     let size = px(size.get().into());
+    let around = system.bounding_box(id, size);
+    let glyph_box = [
+        around.origin.x,
+        around.origin.y,
+        around.size.width,
+        around.size.height,
+    ]
+    .map(f32::from);
     let width = |measured: gpui::Result<gpui::Pixels>| measured.ok().map(f32::from);
     json!({
         "family": family, "size": f32::from(size) as u16,
@@ -170,6 +211,7 @@ pub(super) fn metrics(
         "em_width": width(system.em_advance(id, size)),
         "digit_width": width(system.ch_advance(id, size)),
         "units_per_em": system.units_per_em(id),
+        "glyph_box": glyph_box,
     })
 }
 
@@ -178,7 +220,7 @@ pub(super) struct Line {
     pub size: NonZeroU16,
     pub family: Option<String>,
     pub weight: Weight,
-    pub italic: bool,
+    pub italic: Slant,
 }
 
 pub(super) fn measure(line: Line, window: &Window) -> Value {

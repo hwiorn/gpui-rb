@@ -25,7 +25,7 @@ module GPUI
       reverse: [true, false], overflow_x: %i[visible hidden], overflow_y: %i[visible hidden],
       visible: [true, false], weight: FONT_WEIGHTS,
       grid_column_min: %i[zero min_content max_content], grid_row_min: %i[zero min_content max_content],
-      italic: [true, false], decoration_style: %i[solid wavy]
+      italic: [true, false, :oblique], decoration_style: %i[solid wavy]
     }.freeze
     PIXELS = {
       border_width_left: 0, border_width_right: 0, border_width_top: 0, border_width_bottom: 0,

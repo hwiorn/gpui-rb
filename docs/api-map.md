@@ -77,15 +77,17 @@ Routes:
 | `Window` | `available_actions`, `bindings_for_action`, `bindings_for_action_in`, `bindings_for_action_in_context`, `highest_precedence_binding_for_action`, `highest_precedence_binding_for_action_in`, `highest_precedence_binding_for_action_in_context`, `is_action_available`, `is_action_available_in`, `possible_bindings_for_input`, `on_action_when` | Ruby | `GPUI::Commands#shortcuts` lists registered commands only; the bindings of an event scope are the Hash the application passed |
 | `Window` | `has_pending_keystrokes`, `pending_input`, `set_pending_input_timeout_paused` | Ruby | `GPUI::Desktop#input_state` lists pending keys; a chord always expires after one second |
 | `Window` | `last_input_was_touch` | Mobile | the Ruby targets have no touch input |
-| `Window` | `paint_underline`, `paint_underline_with_exclusions`, `paint_strikethrough`, `paint_glyph`, `paint_emoji`, `paint_svg`, `paint_surface`, `paint_layer` | Omitted | not inside a canvas; text styles, `GPUI::Builder#svg` and `GPUI::Builder#surface` draw them as elements |
-| `Window` | `inner_window_bounds` | Omitted | the bounds without the client frame on Linux; `GPUI::Desktop#window_info` reports the outer ones |
+| `Window` | `paint_glyph`, `paint_emoji`, `paint_strikethrough` | Ruby | `GPUI::Drawing#text` shapes and paints single characters, emoji and `decoration:` lines |
+| `Window` | `paint_underline_with_exclusions` | Shorthand | several `GPUI::Drawing#underline` calls that leave the gaps |
+| `Window` | `paint_surface` | Omitted | not inside a canvas; `GPUI::Builder#surface` draws video frames as an element |
+| `Window` | `inner_window_bounds` | Ruby | `GPUI::WindowInfo#inner` |
 | `Window` | `client_inset` | Ruby | the application set it with `GPUI::Desktop#client_inset=` |
 | `Window` | `can_preview_files` | Ruby | `GPUI::Desktop#preview_file` works on macOS and is ignored elsewhere |
 | `Window` | `set_app_id` | Ruby | pass `app_id:` when the application starts |
 | `Window` | `is_a11y_enabled` | Ruby | `GPUI::Desktop#window_info` |
 | `Window` | `debug_a11y_tree_json` | Omitted | a debugging aid; use the system's accessibility inspector |
 | `Window` | `set_rem_size`, `with_rem_size` | Omitted | Ruby styles use logical pixels, so changing the rem size would affect almost nothing |
-| `Window` | `set_window_cursor_style`, `set_cursor_style` | Omitted | overrides every element; a Style `cursor:` applies to one element and its children without their own |
+| `Window` | `set_window_cursor_style`, `set_cursor_style` | Ruby | `GPUI::Desktop#window_cursor=` covers the window; a Style `cursor:` covers one element |
 | `Window` | `capture_pointer`, `release_pointer`, `captured_hitbox` | Ruby | `capture: true` of `GPUI::Builder#interactive` keeps moves and the release while a button is held |
 | `Window` | `disable_focus`, `focus_lost_restore_target` | Omitted | blocking every focus change; `GPUI::Desktop#blur` only drops the current one |
 | `Window` | `keystroke_text_for` | Omitted | formats Rust key bindings; `GPUI::Commands#shortcuts` returns text already |
@@ -102,7 +104,7 @@ Routes:
 | `WindowInsets` | * | Mobile | safe areas and the soft keyboard |
 | `PromptButton` | * | Rust | a query on a value Ruby created with `GPUI::Desktop#prompt` |
 | `PromptHandle` | * | Rust | drawing a prompt from Rust |
-| `Tiling` | * | Omitted | which edges touch another window, for applications that draw their own frame on Linux |
+| `Tiling` | * | Ruby | `GPUI::WindowInfo#tiled` |
 | `DisplayChanges` | * | Ruby | `on_system_event:` reports `:displays`; ask `GPUI::Desktop#displays` for the new list |
 | `DisplayEvent` | * | Ruby | `on_system_event:` reports `:displays`; ask `GPUI::Desktop#displays` for the new list |
 | `PlatformDisplay` | * | Ruby | `GPUI::Desktop#displays` |
@@ -145,14 +147,16 @@ Routes:
 | Owner | Names | Route | Ruby counterpart or reason |
 | --- | --- | --- | --- |
 | `TextSystem` | `typographic_bounds`, `bounding_box`, `baseline_offset`, `layout_width`, `ch_width` | Ruby | `GPUI::Desktop#font_metrics`, `GPUI::Desktop#measure_text` and `GPUI::Builder#text_layout` |
-| `TextSystem` | `prewarm_fonts` | Omitted | a start-up optimization; GPUI finds fonts when it first draws them |
+| `TextSystem` | `prewarm_fonts` | Ruby | `GPUI::Desktop#warm_fonts` |
 | `WindowTextSystem` | * | Ruby | `GPUI::Desktop#measure_text` and `GPUI::Builder#text_layout` |
 | `TextStyle` | `line_height_in_pixels` | Rust | conversion helper |
-| `FontMetrics` | * | Omitted | underline placement and glyph boxes; `GPUI::Desktop#font_metrics` reports heights and widths |
+| `FontMetrics` | * | Omitted | GPUI keeps underline placement and the line gap to itself; `GPUI::Desktop#font_metrics` reports heights, widths and the glyph box |
 | `FontFeatures` | * | Ruby | Style `font_features: { calt: false }` |
 | `FontFallbacks` | * | Rust | a query on a value Ruby created |
 | `Font` | * | Shorthand | Style `weight: :bold` |
-| `FontStyle` | * | Omitted | a slanted upright face; Style has `italic:` |
+| `Font` | `italic` | Ruby | `italic:` of `GPUI::Desktop#font_metrics` and `GPUI::Desktop#measure_text` |
+| `Styled` | `italic`, `not_italic` | Ruby | Style `italic:` |
+| `FontStyle` | * | Ruby | Style `italic:` takes `true`, `false` or `:oblique` |
 | `FontWeight` | * | Rust | the list of named weights |
 | `HighlightStyle` | * | Ruby | give the span a lighter color |
 | `TextOverflow` | * | Ruby | Style `truncate:` |
@@ -177,7 +181,7 @@ Routes:
 | `Svg` | `path`, `external_path` | Ruby | `GPUI::Builder#svg` reads files |
 | `SvgRenderer` | * | Rust | rasterizing outside an element |
 | `SvgSize` | * | Rust | rasterizing outside an element |
-| `ImageFormat` | `Tiff`, `Ico`, `Pnm` | Omitted | Ruby accepts PNG, JPEG, GIF, BMP and WebP |
+| `ImageFormat` | `Tiff`, `Ico`, `Pnm` | Ruby | `GPUI::Builder#image`, `GPUI::Builder#image_bytes` and `GPUI::Drawing#image` |
 | `ImageFormat` | `Svg` | Ruby | `GPUI::Builder#svg_data` |
 | `ImageFormat` | `extension`, `mime_type`, `from_mime_type` | Rust | names for a format |
 | `Image` | * | Rust | asset plumbing behind `GPUI::ImageStore` |
@@ -197,7 +201,8 @@ Routes:
 | --- | --- | --- | --- |
 | `InteractiveElement` | `on_scroll_wheel` | Ruby | deprecated name of the wheel handler, `on_wheel:` |
 | `Interactivity` | * | Rust | state behind the element methods |
-| `ClickEvent` | `position`, `mouse_position`, `first_focus` | Omitted | a click has no position in Ruby; `GPUI::Builder#interactive` reports it with each press |
+| `ClickEvent` | `is_keyboard` | Ruby | `GPUI::ClickEvent#keyboard` |
+| `ClickEvent` | `position`, `mouse_position`, `first_focus` | Ruby | `GPUI::ClickEvent#x`, `GPUI::ClickEvent#y` and `GPUI::ClickEvent#first_focus` |
 | `ClickEvent` | * | Ruby | the block argument of `GPUI::Builder#button` and `on_click:` of `GPUI::Builder#div` |
 | `MouseDownEvent` | * | Ruby | `first_mouse` and `click_count` of the press event |
 | `MouseUpEvent` | * | Ruby | `click_count` of the release event |
@@ -357,7 +362,7 @@ The bridge has a word of the same name for these, but does not use the GPUI item
 | `AssetSource` | `list` | Rust | asset loading in Rust; Ruby has `GPUI::ImageRegistry` |
 | `AvailableSpace` | `min_size`, `MaxContent`, `MinContent` | Rust | layout input for custom element code; Ruby measures with a definite size |
 | `ClipboardEntry` | `String` | Ruby | `GPUI::Desktop#copy` and `GPUI::Desktop#paste` |
-| `Decorations` | `Client`, `Server` | Omitted | tells an application whether the system accepted `GPUI::Desktop#decorations=`; not reported yet |
+| `Decorations` | `Client`, `Server` | Ruby | `GPUI::WindowInfo#decorations` |
 | `DefaultAppearance` | `Dark`, `Light` | Rust | GPUI's own fallback colors; Ruby has `GPUI::Theme` |
 | `Deferred` | `priority` | Ruby | `GPUI::Builder#deferred` takes `priority:` |
 | `Edges` | `auto`, `zero` | Shorthand | margins of `:auto` or 0 |
@@ -366,14 +371,14 @@ The bridge has a word of the same name for these, but does not use the GPUI item
 | `GridPlacement` | `Auto`, `Line`, `Span` | Ruby | Style `column_start:`, `column_span:` and their row forms |
 | `Half` | `half` | Rust | arithmetic |
 | `ImageSource` | `Image`, `Render` | Ruby | `GPUI::Builder#image_bytes`, through a custom source that keeps the cache |
-| `KeyboardButton` | `Enter`, `Space` | Omitted | `GPUI::ClickEvent#keyboard` does not tell which of the two keys caused the click |
+| `KeyboardButton` | `Enter`, `Space` | Ruby | `GPUI::ClickEvent#key` |
 | `LineFragment` | `Element`, `Text` | Rust | input of GPUI's line wrapper |
 | `LinearColorStop` | `percentage` | Ruby | `start:` and `stop:` of a gradient |
 | `Menu` | `owned` | Rust | a copy for platform code |
 | `MenuItem` | `owned`, `Action`, `Separator`, `Submenu` | Ruby | `GPUI::Menu#item`, `GPUI::Menu#separator` and `GPUI::Menu#submenu` use the constructors |
 | `MouseMoveEvent` | `dragging` | Ruby | `GPUI::PointerEvent#button` of a move |
 | `Overflow` | `Clip`, `Scroll` | Ruby | `GPUI::Builder#scroll`; Style `overflow:` covers hidden and visible |
-| `PaintQuad` | `border_widths` | Omitted | canvas boxes have no border; stroke a path |
+| `PaintQuad` | `border_widths` | Ruby | `border_width:` of `GPUI::Drawing#rect` |
 | `PathBuilder` | `translate` | Shorthand | add the offset to the coordinates |
 | `PlatformTarget` | `Native`, `Web` | Rust | this gem builds for native targets only |
 | `SerializedLocation` | `column`, `file` | Rust | profiler output |
@@ -394,11 +399,11 @@ The bridge has a word of the same name for these, but does not use the GPUI item
 | `Window` | `is_minimizable`, `is_resizable` | Ruby | the application chose them in `GPUI::WindowFeatures` and `resizable:` |
 | `Window` | `observe`, `root` | Rust | entities and root views |
 | `Window` | `visibility` | Ruby | `on_visibility:` reports each change |
-| `Window` | `window_bounds` | Omitted | the size a maximized window returns to; `GPUI::Desktop#window_state` saves it on macOS, and `GPUI::Desktop#window_info` reports current bounds only |
+| `Window` | `window_bounds` | Ruby | `GPUI::WindowInfo#restore` |
 | `WindowParams` | `icon` | Rust | what GPUI hands to a platform; see `WindowOptions` |
 | `WindowOptions` | `icon` | Omitted | the X11 window icon; a desktop entry supplies one |
 | `App` | `shutdown` | Rust | GPUI calls it when the application ends; `GPUI::Desktop#quit` starts that |
-| `Window` | `window_decorations` | Omitted | whether the system accepted `GPUI::Desktop#decorations=`; not reported yet |
+| `Window` | `window_decorations` | Ruby | `GPUI::WindowInfo#decorations` |
 | `Window` | `set_exclusive_edge` | Omitted | layer shell windows use a fixed edge; Wayland cannot be tried on the development machine |
 | `WindowButtonLayout` | `linux_default` | Rust | a fallback layout; `GPUI::Desktop#platform` reports the one in use |
 | `WindowVisibility` | `Hidden`, `Visible` | Ruby | `on_visibility:` receives `false` or `true` |

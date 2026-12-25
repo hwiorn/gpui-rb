@@ -242,7 +242,7 @@ pub(super) struct Details {
     weight: Option<Weight>,
     grid_column_min: Option<Minimum>,
     grid_row_min: Option<Minimum>,
-    italic: Option<bool>,
+    italic: Option<super::fonts::Slant>,
     font_features: Option<Vec<(String, u32)>>,
     font_fallbacks: Option<Vec<String>>,
     text_background: Option<brush::Color>,
@@ -313,8 +313,9 @@ impl Details {
                 if visible { e.visible() } else { e.invisible() }
             })
             .when_some(self.weight, |e, weight| e.font_weight(weight.font()))
-            .when_some(self.italic, |e, italic| {
-                if italic { e.italic() } else { e.not_italic() }
+            .when_some(self.italic, |mut e, slant| {
+                e.text_style().font_style = Some(slant.into());
+                e
             })
             .when_some(self.font_features.as_ref(), |e, features| {
                 e.font_features(FontFeatures(Arc::new(features.clone())))

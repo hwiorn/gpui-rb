@@ -204,6 +204,36 @@ label = canvas_frame.dig("children", 0, "shapes", 0)
 end
 puts "native canvas label accepted; malformed label fields rejected"
 
+# allium:GPUI/CanvasBorder
+# allium:GPUI/CanvasUnderline
+# allium:GPUI/CanvasSvg
+marks_frame = JSON.parse(GPUI::Session.new do |ui|
+  ui.canvas(width: 96, height: 40) do |pen|
+    pen.rect(0, 0, 9, 9, border_width: 1, border_color: "#265fa8")
+    pen.underline(0, 0, 9, color: "#265fa8")
+    pen.svg(0, 0, 9, 9, '<svg viewBox="0 0 1 1"><rect width="1" height="1"/></svg>', color: "#265fa8", rotation: 5)
+    pen.text(0, 0, "a", color: "#265fa8", decoration: :underline)
+  end
+end.snapshot)
+GPUI.send(:native_validate, JSON.generate(marks_frame))
+marks = marks_frame.dig("children", 0, "shapes")
+[[marks[0]["border"], "widths", [1, 1, 1, -1]], [marks[0]["border"], "color", 0x1000000], [marks[0], "border", nil],
+ [marks[1], "thickness", 0], [marks[1], "color", 0x1000000], [marks[1], "width", 16_777_217],
+ [marks[2], "rotation", 361], [marks[2], "source", ""], [marks[2], "source", "x" * 262_145], [marks[2], "width", 0],
+ [marks[3]["decoration"], "width", 0], [marks[3]["decoration"], "color", 0x1000000]].each do |shape, key, bad|
+  original = shape[key]
+  begin
+    shape[key] = bad
+    GPUI.send(:native_validate, JSON.generate(marks_frame))
+    abort "invalid canvas #{key} #{bad.inspect[0, 20]} accepted"
+  rescue ArgumentError
+    # Invalid wire values must be rejected before painting.
+  ensure
+    original.nil? ? shape.delete(key) : shape[key] = original
+  end
+end
+puts "native canvas marks accepted; malformed marks rejected"
+
 require_relative "native_layers"
 require_relative "native_paint"
 require_relative "native_window_features"

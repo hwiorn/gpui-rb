@@ -148,9 +148,9 @@ begin
                                       toggle_borderless_fullscreen titlebar_double_click titlebar_visible=
                                       traffic_lights background= start_resize show_window_menu
                                       input_state platform text_rendering= cancel_drag start_move input_region= tabs tab_group=
-                                      load_font font_names font_metrics measure_text
+                                      load_font font_names warm_fonts font_metrics measure_text
                                       window_state restore_window_state decorations= client_inset= client_corners=
-                                      exclusive_zone= paste_metadata focus blur quit check_command drag_cursor=
+                                      exclusive_zone= paste_metadata focus blur quit check_command drag_cursor= window_cursor=
                                       activate maximize minimize resize hide_application toggle_fullscreen close notify
                                       system_notification dismiss_notification dispatch_action])
     complete.call("GPUI.state(0, ke~)", ["key:"])

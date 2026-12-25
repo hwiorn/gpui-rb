@@ -1091,8 +1091,8 @@ module GPUI
   end
   private_class_method :dispatch_rows
 
-  def self.dispatch_click(window, id, click_count = 1, flags = 0, keyboard = false)
-    @windows.fetch(window).update(id, ClickEvent.from(click_count, flags, keyboard))
+  def self.dispatch_click(window, id, click_count = 1, flags = 0, key = nil, place = nil, first_focus = false)
+    @windows.fetch(window).update(id, ClickEvent.from(click_count, flags, key, place, first_focus))
   rescue Exception => error # Preserve the Ruby exception across the native loop.
     @callback_error ||= error
     raise

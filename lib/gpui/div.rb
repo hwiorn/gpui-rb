@@ -125,8 +125,8 @@ module GPUI
     end
   end
 
-  def self.dispatch_div_click(route, id, click_count, flags, keyboard)
-    @windows.fetch(route).div_click(id, ClickEvent.from(click_count, flags, keyboard))
+  def self.dispatch_div_click(route, id, click_count, flags, key, place, first_focus)
+    @windows.fetch(route).div_click(id, ClickEvent.from(click_count, flags, key, place, first_focus))
   rescue Exception => error
     @callback_error ||= error
     raise

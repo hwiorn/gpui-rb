@@ -17,6 +17,20 @@ pub(super) fn decode(bytes: &[u8]) -> Result<Arc<RenderImage>, String> {
     render(decode_frames(bytes, usize::MAX))
 }
 
+/// The first frame as a PNG file, for formats other programs rarely read.
+pub(super) fn to_png(bytes: &[u8]) -> Result<Vec<u8>, String> {
+    let frame = decode_frames(bytes, 1)
+        .map_err(|error| error.to_string())?
+        .pop()
+        .ok_or("image contains no frames")?;
+    let mut png = Cursor::new(Vec::new());
+    frame
+        .into_buffer()
+        .write_to(&mut png, ::image::ImageFormat::Png)
+        .map_err(|error| error.to_string())?;
+    Ok(png.into_inner())
+}
+
 /// Only the first frame, for pictures that do not move.
 pub(super) fn decode_first(bytes: &[u8]) -> Result<Arc<RenderImage>, String> {
     // GPUs commonly refuse larger textures.

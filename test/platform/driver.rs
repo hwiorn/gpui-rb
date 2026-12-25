@@ -156,7 +156,15 @@ struct BoxedGlyphs(
     std::sync::atomic::AtomicBool,
 );
 
+/// Fonts asked for ahead of use.
+static WARMED: std::sync::Mutex<Vec<usize>> = std::sync::Mutex::new(Vec::new());
+
 impl PlatformTextSystem for BoxedGlyphs {
+    fn prewarm_fonts(&self, fonts: &[FontId]) {
+        let ids = fonts.iter().map(|font| font.0);
+        WARMED.lock().expect("warm fonts").extend(ids);
+    }
+
     fn add_fonts(&self, fonts: Vec<std::borrow::Cow<'static, [u8]>>) -> gpui::Result<()> {
         self.2.store(true, std::sync::atomic::Ordering::Relaxed);
         self.0.add_fonts(fonts)
@@ -196,10 +204,10 @@ impl PlatformTextSystem for BoxedGlyphs {
         if font.weight == FontWeight::NORMAL && font.style == FontStyle::Normal {
             return self.0.font_id(font);
         }
-        let slant = if font.style == FontStyle::Normal {
-            0
-        } else {
-            1000
+        let slant = match font.style {
+            FontStyle::Normal => 0,
+            FontStyle::Italic => 1000,
+            FontStyle::Oblique => 2000,
         };
         Ok(FontId(slant + font.weight.0 as usize))
     }
@@ -325,7 +333,56 @@ fn glyphs(scene: &Scene) -> Vec<serde_json::Value> {
             serde_json::json!({
                 "box": edges(s.bounds),
                 "clip": edges(s.content_mask.bounds),
-                "alpha": s.color.a
+                "alpha": s.color.a,
+                "transform": [
+                    s.transformation.rotation_scale[0][0],
+                    s.transformation.rotation_scale[0][1],
+                    s.transformation.rotation_scale[1][0],
+                    s.transformation.rotation_scale[1][1],
+                    s.transformation.translation[0],
+                    s.transformation.translation[1]
+                ]
+            })
+        })
+        .collect()
+}
+
+fn boxes(scene: &Scene) -> Vec<serde_json::Value> {
+    let edges = |b: Bounds<ScaledPixels>| {
+        [b.origin.x, b.origin.y, b.size.width, b.size.height].map(|v| v.0)
+    };
+    scene
+        .quads
+        .iter()
+        .map(|q| {
+            let sides = q.border_widths;
+            let border = [sides.top, sides.right, sides.bottom, sides.left].map(|v| v.0);
+            serde_json::json!({
+                "box": edges(q.bounds),
+                "order": q.order,
+                "border": border,
+                "border_alpha": q.border_color.a,
+                "dashed": q.border_style == BorderStyle::Dashed
+            })
+        })
+        .collect()
+}
+
+fn lines(scene: &Scene) -> Vec<serde_json::Value> {
+    let edges = |b: Bounds<ScaledPixels>| {
+        [b.origin.x, b.origin.y, b.size.width, b.size.height].map(|v| v.0)
+    };
+    scene
+        .underlines
+        .iter()
+        .map(|u| {
+            serde_json::json!({
+                "box": edges(u.bounds),
+                "order": u.order,
+                "thickness": u.thickness.0,
+                "wavy": u.wavy == true.into(),
+                "color": [u.color.h, u.color.s, u.color.l],
+                "alpha": u.color.a
             })
         })
         .collect()
@@ -480,6 +537,8 @@ fn draw_windows(
                 });
                 if detail {
                     counts["glyphs"] = glyphs(scene).into();
+                    counts["boxes"] = boxes(scene).into();
+                    counts["lines"] = lines(scene).into();
                     counts["pictures"] = pictures(scene).into();
                     counts["outlines"] = scene
                         .paths
@@ -787,6 +846,11 @@ fn test_document_window(
             "copy tiff" => window.write_to_clipboard(ClipboardItem::new_image(&Image::from_bytes(
                 ImageFormat::Tiff,
                 b"II*\0".to_vec(),
+            ))),
+            "warmed" => trace.push(serde_json::json!(*WARMED.lock().expect("warm fonts"))),
+            "copy svg" => window.write_to_clipboard(ClipboardItem::new_image(&Image::from_bytes(
+                ImageFormat::Svg,
+                b"<svg/>".to_vec(),
             ))),
             "copy huge" => {
                 let mut bytes = b"\x89PNG\r\n\x1a\n".to_vec();

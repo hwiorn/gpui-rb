@@ -35,6 +35,13 @@ module GPUI
     attr_reader platform: bool
     # Whether Enter or Space caused the click.
     attr_reader keyboard: bool
+    # Logical pixels in the window: where the button was released, or the bottom left corner of the
+    # element for a key. nil for commands and menus.
+    attr_reader x: (Integer | Float)?
+    attr_reader y: (Integer | Float)?
+    attr_reader key: (:enter | :space)?
+    # Whether the same click also activated the window, where the system reports it.
+    attr_reader first_focus: bool
   end
 
   class KeyEvent < Data

@@ -424,7 +424,15 @@ fn click(route: u64, id: usize, event: interactive::Click, root: &mut Node) -> R
     let json: String = bridge()?
         .funcall(
             "dispatch_click",
-            (route, id, event.count, event.flags, event.keyboard),
+            (
+                route,
+                id,
+                event.count,
+                event.flags,
+                event.key,
+                event.place,
+                event.first,
+            ),
         )
         .map_err(|e| e.to_string())?;
     apply_update(root, &json)
@@ -1182,6 +1190,7 @@ impl Render for View {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         canvas_image::begin_draw();
         let view = cx.entity().downgrade();
+        let cursor = self.services.cursor;
         if let Node::Root { blur, .. } = &self.root {
             // The window's own handle keeps shortcuts working without a focused control.
             self.failure
@@ -1201,6 +1210,9 @@ impl Render for View {
                 canvas(
                     |_, _, _| {},
                     move |_, _, window, _| {
+                        if let Some(cursor) = cursor {
+                            window.set_window_cursor_style(cursor);
+                        }
                         window.on_mouse_event(move |e: &MouseDownEvent, phase, _, cx| {
                             if phase.capture() {
                                 let _ = view.update(cx, |view, _| view.gestures.begin(e.button));

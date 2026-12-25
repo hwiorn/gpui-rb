@@ -46,6 +46,9 @@ module GPUI
   end
   ImageStatus = Data.define(:layout)
 
+  IMAGE_HEADERS = { tiff: ["II*\0".b, "MM\0*".b], ico: ["\0\0\x01\0".b], pnm: [/P[1-7][\t-\r ]/n] }.freeze
+  private_constant :IMAGE_HEADERS
+
   Image = Data.define(:path, :style, :fit, :grayscale, :loading, :fallback, :cache, :failed) do
     include StyledImage
 
@@ -86,11 +89,11 @@ module GPUI
     raise ArgumentError, "image bytes must be 1..4194304 bytes" unless bytes.bytesize.between?(1, 4_194_304)
 
     data = bytes.b.freeze
-    unless data.start_with?("\x89PNG\r\n\x1A\n".b, "\xFF\xD8\xFF".b, "BM") ||
+    unless data.start_with?("\x89PNG\r\n\x1A\n".b, "\xFF\xD8\xFF".b, "BM", *IMAGE_HEADERS.values.flatten) ||
            (data.start_with?("RIFF") && data[8, 4] == "WEBP") ||
            (data.bytesize >= 14 && data.start_with?("GIF87a", "GIF89a") &&
             data.unpack("@6v2").all?(&:positive?) && data.end_with?(";"))
-      raise ArgumentError, "expected encoded PNG, JPEG, GIF, BMP or WebP"
+      raise ArgumentError, "expected encoded PNG, JPEG, GIF, BMP, WebP, TIFF, ICO or PNM"
     end
     data
   end
@@ -122,7 +125,7 @@ module GPUI
           return append(Image.new(path, Style.new.merge(style), *treatment.to_h.values, key, nil))
         end
       end
-      raise ArgumentError, "expected local PNG, JPEG, GIF, BMP or WebP" unless treatment.fallback
+      raise ArgumentError, "expected local PNG, JPEG, GIF, BMP, WebP, TIFF, ICO or PNM" unless treatment.fallback
 
       append(Image.new(path, Style.new.merge(style), *treatment.to_h.values, provider ? cache : nil, true))
     end
@@ -176,6 +179,9 @@ module GPUI
       when ".gif"
         header.bytesize == 13 && %w[GIF87a GIF89a].include?(header[0, 6]) &&
           header.unpack("@6v2").all?(&:positive?) && File.binread(path, 1, File.size(path) - 1) == ";"
+      when ".tif", ".tiff" then header.start_with?(*IMAGE_HEADERS[:tiff])
+      when ".ico" then header.start_with?(*IMAGE_HEADERS[:ico])
+      when ".pnm", ".pbm", ".pgm", ".ppm", ".pam" then header.start_with?(*IMAGE_HEADERS[:pnm])
       end
     rescue Errno::ENOENT, Errno::EACCES
       raise unless fallback

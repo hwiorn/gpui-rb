@@ -97,11 +97,12 @@ class PlatformDocumentWindowTest < Minitest::Test
     seen = []
     ask = lambda do
       GPUI.desktop.paste_paths { |paths| seen << paths }
-      GPUI.desktop.paste_image { |image| seen << image }
+      GPUI.desktop.paste_image { |image| seen << image&.bytes }
       false
     end
-    trace("copy files", "close", "copy tiff", "close", "copy huge", "close", on_close_request: ask)
-    assert_equal [["/mock/一", "/mock/two"], nil, nil, nil, nil, nil], seen
+    trace("copy files", "close", "copy tiff", "close", "copy svg", "close", "copy huge", "close", on_close_request: ask)
+    # allium:GPUI/ImageFormats
+    assert_equal [["/mock/一", "/mock/two"], nil, nil, "II*\0".b, nil, nil, nil, nil], seen
   end
 
   # allium:GPUI/KeepAwake
@@ -226,9 +227,42 @@ class PlatformDocumentWindowTest < Minitest::Test
     assert_equal [:light, false, false], [info.appearance, info.fullscreen, info.maximized]
     assert_operator info.width, :>, 0
     assert_operator info.scale_factor, :>, 0
+    # allium:GPUI/WindowPlacement
+    bounds = [info.x, info.y, info.width, info.height]
+    assert_equal [bounds, bounds, []], [info.restore, info.inner, info.tiled]
+    assert_includes %i[server client], info.decorations
     assert_equal [0, true], [displays.first.index, displays.first.primary]
     assert_operator displays.first.width, :>, 0
     assert_includes displays.map(&:index), info.display
+  end
+
+  # allium:GPUI/WindowPlacement
+  def test_unknown_restore_bounds_are_nil
+    seen = []
+    trace("wait", "keys a", "open", on_open: -> { GPUI.desktop.toggle_fullscreen },
+                                    on_keystroke: ->(_) { GPUI.desktop.window_info { |info| seen << info } }) { |ui| ui.text("x") }
+    info = seen.fetch(0)
+    assert info.fullscreen
+    # The test window, like X11, forgets where it was.
+    assert_nil info.restore
+    assert_equal [info.x, info.y, info.width, info.height], info.inner
+  end
+
+  # allium:GPUI/CopyImage
+  def test_icons_are_copied_as_png
+    pasted = []
+    icon = "P6 1 1 255\n\xFF\x00\x00".b
+    _, reported = capture_subprocess_io do
+      trace("open", on_open: lambda {
+        GPUI.desktop.copy_image(icon)
+        GPUI.desktop.paste_image { |image| pasted << image&.bytes }
+        GPUI.desktop.copy_image("P6 broken".b)
+        GPUI.desktop.paste_image { |image| pasted << image&.bytes }
+      })
+    end
+    assert_equal ["\x89PNG".b] * 2, pasted.map { |bytes| bytes.byteslice(0, 4) }, "a damaged picture leaves the clipboard alone"
+    assert_equal pasted[0], pasted[1]
+    assert_includes reported, "GPUI copied image"
   end
 
   # allium:GPUI/FilePreview
@@ -513,7 +547,9 @@ class PlatformDocumentWindowTest < Minitest::Test
   # allium:GPUI/MeasureText
   def test_native_font_metrics_and_measuring
     seen = []
-    trace("open", on_open: lambda {
+    warmed = trace("wait", "warmed", on_open: lambda {
+      # allium:GPUI/WarmFonts
+      GPUI.desktop.warm_fonts("Lilex", "Absent", weight: :bold)
       GPUI.desktop.font_metrics("Lilex", size: 20) { |found| seen << found }
       GPUI.desktop.font_metrics("Absent", size: 20) { |found| seen << found }
       ["", "ab", "abcd"].each { |text| GPUI.desktop.measure_text(text, size: 20) { |size| seen << size } }
@@ -525,6 +561,14 @@ class PlatformDocumentWindowTest < Minitest::Test
     [[20.5, found.ascent], [5.5, found.descent], [13.96, found.cap_height], [10.32, found.x_height],
      [12, found.em_width], [12, found.digit_width]].each { |expected, actual| assert_in_delta expected, actual, 0.01 }
     assert_nil absent
+    assert_includes warmed.first, 700, "bold is loaded before any text uses it"
+    # allium:GPUI/GlyphBox
+    # The baseline is 0 and up is positive: x, y, width, height.
+    left, bottom, wide, tall = found.glyph_box
+    assert_operator bottom, :<, 0
+    assert_operator bottom + tall, :>, found.cap_height
+    assert_operator wide, :>, 0
+    assert_kind_of Float, left
     assert_equal [0, 24, 48, 48], [empty, short, long, large].map { |size| size.width.round }
     assert_in_delta 26, short.height, 0.01
   end
@@ -838,6 +882,20 @@ class PlatformDocumentWindowTest < Minitest::Test
                                                        on_keystroke: ->(event) { typed << [event.key, event.character, event.function] }, &view)
     assert_equal [true], clicks
     assert_equal ["a", "a", false], typed.first
+  end
+
+  # allium:GPUI/ClickPlace
+  # allium:GPUI/WindowCursor
+  def test_keyboard_clicks_name_their_key
+    clicks = []
+    view = ->(ui) { ui.button("Save", focus_key: :save) { |click| clicks << [click.key, click.x, click.y, click.first_focus] } }
+    steps = ["activate", "wait", "press enter", "press space", "open"]
+    assert_equal [true], trace(*steps, on_open: -> { GPUI.desktop.focus(:save); GPUI.desktop.window_cursor = :crosshair }, &view)
+    assert_equal %i[enter space], clicks.map(&:first)
+    # The button starts at the top left, so its bottom left corner is lower but no further right.
+    x, y = clicks.first[1, 2]
+    assert_operator y, :>, x + 10
+    assert_equal [[x, y, false]], clicks.map { |click| click.drop(1) }.uniq
   end
 
   # allium:GPUI/CanvasImage

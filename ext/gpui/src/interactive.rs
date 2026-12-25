@@ -57,7 +57,9 @@ struct Pointer {
 pub(super) struct Click {
     pub(super) count: usize,
     pub(super) flags: u8,
-    pub(super) keyboard: bool,
+    pub(super) key: Option<&'static str>,
+    pub(super) place: Option<(f32, f32)>,
+    pub(super) first: bool,
 }
 
 impl Default for Click {
@@ -65,7 +67,9 @@ impl Default for Click {
         Self {
             count: 1,
             flags: 0,
-            keyboard: false,
+            key: None,
+            place: None,
+            first: false,
         }
     }
 }
@@ -75,7 +79,15 @@ impl From<&ClickEvent> for Click {
         Self {
             count: event.click_count().max(1),
             flags: flags(event.modifiers()),
-            keyboard: event.is_keyboard(),
+            key: match event {
+                ClickEvent::Keyboard(press) => Some(match press.button {
+                    KeyboardButton::Enter => "enter",
+                    KeyboardButton::Space => "space",
+                }),
+                _ => None,
+            },
+            place: Some((event.position().x.into(), event.position().y.into())),
+            first: event.first_focus(),
         }
     }
 }

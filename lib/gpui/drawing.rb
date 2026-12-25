@@ -1,13 +1,14 @@
 # frozen_string_literal: true
 
 require_relative "path"
+require_relative "svg"
 
 module GPUI
   Canvas = Data.define(:width, :height, :shapes)
 
   class Drawing
-    CLIP_DEPTH = 16
-    private_constant :CLIP_DEPTH
+    NESTING = 16
+    private_constant :NESTING
 
     def initialize(width, height)
       @width = dimension(width)
@@ -16,7 +17,7 @@ module GPUI
       @depth = 0
     end
 
-    # Encoded PNG, JPEG, GIF, BMP or WebP bytes, stretched to the box. The first frame only.
+    # Encoded PNG, JPEG, GIF, BMP, WebP, TIFF, ICO or PNM bytes, stretched to the box. The first frame only.
     def image(x, y, width, height, bytes, radius: 0, opacity: 1, grayscale: false)
       raise TypeError, "expected boolean grayscale" unless [true, false].include?(grayscale)
 
@@ -32,21 +33,59 @@ module GPUI
     # Cut what the block draws at the edge of a box. Coordinates stay those of the canvas.
     def clip(x, y, width, height)
       raise ArgumentError, "clip requires a block" unless block_given?
-      raise ArgumentError, "clips nest at most #{CLIP_DEPTH} deep" if depth >= CLIP_DEPTH
 
-      inner = Drawing.new(@width, @height)
-      inner.depth = depth + 1
-      yield inner
       @shapes << { kind: :clip, x: coordinate(x), y: coordinate(y), width: dimension(width), height: dimension(height),
-                   shapes: inner.finish.shapes }.freeze
+                   shapes: nested { |inner| yield inner } }.freeze
       nil
     end
 
-    def rect(x, y, width, height, fill:, radius: 0, opacity: 1)
-      attributes = { width: dimension(width), height: dimension(height) }
-      attributes[:radius] = radius unless nonnegative(radius).zero?
-      attributes[:opacity] = opacity unless bounded(opacity, 0..1) == 1
-      add(:rect, x, y, fill, **attributes)
+    # Paint the shapes of the block as one batch above the earlier shapes. Within the batch GPUI paints by kind:
+    # shadows, boxes and circles, paths, lines under text, then text, SVG and images.
+    def layer
+      raise ArgumentError, "layer requires a block" unless block_given?
+
+      @shapes << { kind: :layer, shapes: nested { |inner| yield inner } }.freeze
+      nil
+    end
+
+    # The border lies inside the box. Its width is one number or [top, right, bottom, left].
+    def rect(x, y, width, height, fill: nil, radius: 0, opacity: 1, border_width: nil, border_color: nil, border_style: nil)
+      edge = border(border_width, border_color, border_style)
+      raise ArgumentError, "a box needs a fill or a border" if fill.nil? && edge.empty?
+
+      shape = { kind: :rect, x: coordinate(x), y: coordinate(y), width: dimension(width), height: dimension(height) }
+      shape[:radius] = radius unless nonnegative(radius).zero?
+      shape[:opacity] = opacity unless bounded(opacity, 0..1) == 1
+      shape[:color] = color_code(fill) unless fill.nil?
+      @shapes << shape.merge(edge).freeze
+      nil
+    end
+
+    # The silhouette of SVG source in one color, fitted into the box without stretching.
+    def svg(x, y, width, height, source, color:, rotation: 0, opacity: 1)
+      raise TypeError, "expected SVG String" unless source.is_a?(String)
+
+      turn = bounded(rotation, -360..360).zero? ? {} : { rotation: }
+      [x, y].each { |value| coordinate(value) }
+      checked, ratio = SvgSource.measure(source)
+      # GPUI scales by the width alone, so give it a box with the proportions of the source.
+      if dimension(width) > dimension(height) * ratio
+        fitted = height * ratio
+        x += (width - fitted) / 2.0
+        width = fitted
+      else
+        fitted = width / ratio
+        y += (height - fitted) / 2.0 unless fitted == height
+        height = fitted
+      end
+      add(:svg, x, y, color, opacity:, width: dimension(width), height: dimension(height), source: checked, **turn)
+    end
+
+    # A straight or wavy line to the right of its top-left corner.
+    def underline(x, y, width, color:, thickness: 1, wavy: false, opacity: 1)
+      raise TypeError, "expected boolean wavy" unless wavy.equal?(true) || wavy.equal?(false)
+
+      add(:underline, x, y, color, opacity:, width: dimension(width), thickness: dimension(thickness), wavy:)
     end
 
     def gradient(x, y, width, height, from:, to:, angle: 0, start: 0, stop: 1, space: :srgb, radius: 0, opacity: 1, from_opacity: 1, to_opacity: 1)
@@ -83,7 +122,8 @@ module GPUI
     end
 
     # allium:GPUI/CanvasLabel
-    def text(x, y, content, color:, size: 14, opacity: 1, width: nil, align: :left, overflow: width ? :clip : :visible)
+    def text(x, y, content, color:, size: 14, opacity: 1, width: nil, align: :left, overflow: width ? :clip : :visible,
+             decoration: nil, decoration_color: nil, decoration_style: nil, decoration_width: nil)
       raise TypeError, "expected String content" unless content.is_a?(String)
       raise TypeError, "expected Integer size" unless size.is_a?(Integer)
       raise ArgumentError, "expected size in 1..256" unless size.between?(1, 256)
@@ -103,7 +143,8 @@ module GPUI
       elsif align != :left || overflow != :visible
         raise ArgumentError, "alignment or clipping requires a width"
       end
-      add(:text, x, y, color, content: label.freeze, size:, opacity:, **box)
+      add(:text, x, y, color, content: label.freeze, size:, opacity:, **box,
+                                **text_line(decoration, decoration_color, decoration_style, decoration_width))
     end
 
     def polyline(points, color:, width: 1, dash: nil, opacity: 1, cap: nil, join: nil, miter_limit: nil)
@@ -125,6 +166,45 @@ module GPUI
     attr_accessor :depth
 
     private
+
+    def nested
+      raise ArgumentError, "clips and layers nest at most #{NESTING} deep" if depth >= NESTING
+
+      inner = Drawing.new(@width, @height)
+      inner.depth = depth + 1
+      yield inner
+      inner.finish.shapes
+    end
+
+    def border(width, color, style)
+      if width.nil?
+        raise ArgumentError, "a border needs a border_width" unless color.nil? && style.nil?
+
+        return {}
+      end
+      raise ArgumentError, "a border needs a border_color" if color.nil?
+      raise ArgumentError, "expected :solid or :dashed border" unless [nil, :solid, :dashed].include?(style)
+
+      widths = width.is_a?(Array) ? width.map { |side| nonnegative(side) } : [nonnegative(width)] * 4
+      raise ArgumentError, "expected a border width or [top, right, bottom, left]" unless widths.size == 4 && widths.any?(&:positive?)
+
+      { border: { widths: widths.freeze, color: color_code(color), dashed: style == :dashed }.freeze }
+    end
+
+    def text_line(line, color, style, width)
+      if line.nil?
+        raise ArgumentError, "decoration details need a decoration" unless [color, style, width].all?(&:nil?)
+
+        return {}
+      end
+      raise ArgumentError, "expected :underline or :strikethrough" unless %i[underline strikethrough].include?(line)
+      raise ArgumentError, "expected :solid or :wavy decoration" unless [nil, :solid, :wavy].include?(style)
+      raise ArgumentError, "only an underline can be wavy" if style == :wavy && line != :underline
+
+      details = { line:, width: dimension(width.nil? ? 1 : width), wavy: style == :wavy }
+      details[:color] = color_code(color) unless color.nil?
+      { decoration: details.freeze }
+    end
 
     def stroke_shape(cap, join, miter_limit)
       raise ArgumentError, "expected :butt, :square or :round cap" unless cap.nil? || %i[butt square round].include?(cap)

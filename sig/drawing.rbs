@@ -31,8 +31,21 @@ module GPUI
     def gradient_path: (Path shape, from: String, to: String, ?angle: coord, ?start: coord, ?stop: coord, ?space: :srgb | :oklab, ?opacity: coord, ?from_opacity: coord, ?to_opacity: coord, ?fill_rule: (:even_odd | :non_zero)?) -> void
                      | (from: String, to: String, ?angle: coord, ?start: coord, ?stop: coord, ?space: :srgb | :oklab, ?opacity: coord, ?from_opacity: coord, ?to_opacity: coord, ?fill_rule: (:even_odd | :non_zero)?) { (Path::Builder) -> void } -> void
     def initialize: (coord width, coord height) -> void
-    def rect: (coord x, coord y, coord width, coord height, fill: String, ?radius: coord, ?opacity: coord) -> void
-    # Stretch the first frame of encoded PNG, JPEG, GIF, BMP or WebP bytes over a box. An unknown format
+    # Needs a fill, a border or both. The border lies inside the box: one width or [top, right, bottom, left].
+    def rect: (coord x, coord y, coord width, coord height, ?fill: String?, ?radius: coord, ?opacity: coord,
+               ?border_width: (coord | [coord, coord, coord, coord])?, ?border_color: String?, ?border_style: (:solid | :dashed)?) -> void
+    # The silhouette of inline SVG source in one color, fitted into the box without stretching. Accepts the
+    # source Builder#svg_data accepts. Clockwise rotation around the middle of the box, -360..360 degrees.
+    # Sizes round to device pixels, so a mark a few pixels wide can reach slightly past its box.
+    # Animate color, opacity or rotation: each new size or source stays in graphics memory until the scale of the window changes.
+    def svg: (coord x, coord y, coord width, coord height, String source, color: String, ?rotation: coord, ?opacity: coord) -> void
+    # A line without text, such as a spell-check mark. A wavy line is about three times as high as its thickness.
+    def underline: (coord x, coord y, coord width, color: String, ?thickness: coord, ?wavy: bool, ?opacity: coord) -> void
+    # Paint the shapes of the block as one batch above the earlier shapes. Within the batch GPUI paints by
+    # kind, not in call order: shadows, boxes and circles, paths, underlines, then text, SVG and images.
+    # Clips and layers together nest up to 16 deep.
+    def layer: () { (Drawing) -> void } -> void
+    # Stretch the first frame of encoded PNG, JPEG, GIF, BMP, WebP, TIFF, ICO or PNM bytes over a box. An unknown format
     # raises here; a damaged image, a side above 16384 pixels or more than 64 MiB decoded,
     # about 16.7 million pixels, draws nothing and is reported on stderr.
     def image: (coord x, coord y, coord width, coord height, String bytes, ?radius: coord, ?opacity: coord, ?grayscale: bool) -> void
@@ -52,9 +65,11 @@ module GPUI
     def circle: (coord x, coord y, coord radius, fill: String, ?opacity: coord) -> void
     def line: (coord x, coord y, coord x2, coord y2, color: String, ?width: coord, ?opacity: coord, ?cap: (:butt | :square | :round)?, ?join: (:miter | :round | :bevel)?, ?miter_limit: coord?) -> void
     # Top-left canvas position. Single UTF-8 line (1..4096 bytes), #RRGGBB; size 1..256 px, default 14.
+    # A decoration takes the text color and is 1 px wide unless told otherwise; only an underline can be wavy.
     # Width defaults to clipping. Right/center alignment and clipping require a width.
     def text: (coord x, coord y, String content, color: String, ?size: Integer, ?opacity: coord,
-               ?width: coord?, ?align: :left | :center | :right, ?overflow: :clip | :visible | :ellipsis) -> void
+               ?width: coord?, ?align: :left | :center | :right, ?overflow: :clip | :visible | :ellipsis,
+               ?decoration: (:underline | :strikethrough)?, ?decoration_color: String?, ?decoration_style: (:solid | :wavy)?, ?decoration_width: coord?) -> void
     # Open path of 2..4096 local coordinate pairs.
     def polyline: (Array[[coord, coord]] points, color: String, ?width: coord, ?dash: Array[coord], ?opacity: coord, ?cap: (:butt | :square | :round)?, ?join: (:miter | :round | :bevel)?, ?miter_limit: coord?) -> void
     # Closed, filled path of 3..4096 local coordinate pairs.

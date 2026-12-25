@@ -95,6 +95,24 @@ module GPUI
         alpha: alpha || 1 }.freeze
     end
 
+    KEPT = 64
+    private_constant :KEPT
+
+    # The checked source and its width divided by its height. Canvases draw again and again, so keep recent results.
+    def measure(source)
+      @measured ||= {}
+      found = @measured.delete(source) || begin
+        parsed = parse(source.dup.force_encoding("UTF-8"))
+        root = REXML::Document.new(parsed).root
+        size = %w[width height].map { |name| root.attributes[name]&.delete_suffix("px") }
+        size = root.attributes["viewBox"].strip.split(/[\s,]+/).last(2) unless size.all?
+        width, height = size.map { |value| Float(value) }
+        [parsed, width / height].freeze
+      end
+      @measured.shift if @measured.size >= KEPT
+      @measured[source.dup.freeze] = found
+    end
+
     def parse(source)
       raise ArgumentError, "invalid SVG bytes" unless source.valid_encoding? && source.bytesize <= 262_144
 

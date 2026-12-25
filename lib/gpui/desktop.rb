@@ -13,8 +13,9 @@ module GPUI
 
   Environment = Data.define(:keyboard_layout, :keyboard_name, :text_scale, :reduce_motion)
   WindowInfo = Data.define(:x, :y, :width, :height, :scale_factor, :display, :active, :fullscreen, :maximized, :appearance,
-                           :refresh_rate, :tab_bar, :prompting, :accessible, :borderless) do
-    def initialize(refresh_rate: nil, tab_bar: false, prompting: false, accessible: false, borderless: false, **info)
+                           :refresh_rate, :tab_bar, :prompting, :accessible, :borderless, :restore, :inner, :decorations, :tiled) do
+    def initialize(refresh_rate: nil, tab_bar: false, prompting: false, accessible: false, borderless: false,
+                   restore: nil, inner: nil, decorations: :server, tiled: [].freeze, **info)
       super
     end
   end
@@ -32,7 +33,11 @@ module GPUI
     end
   end
 
-  FontMetrics = Data.define(:family, :size, :ascent, :descent, :cap_height, :x_height, :em_width, :digit_width, :units_per_em)
+  FontMetrics = Data.define(:family, :size, :ascent, :descent, :cap_height, :x_height, :em_width, :digit_width, :units_per_em, :glyph_box) do
+    def initialize(glyph_box: nil, **metrics)
+      super
+    end
+  end
   TextSize = Data.define(:width, :ascent, :descent) do
     def height = ascent + descent
   end
@@ -211,7 +216,9 @@ module GPUI
 
       request(:window_info, lambda { |info|
         info = info.transform_keys(&:to_sym)
-        callback.call(WindowInfo.new(**info, appearance: info.fetch(:appearance).to_sym))
+        callback.call(WindowInfo.new(**info, appearance: info.fetch(:appearance).to_sym, decorations: info.fetch(:decorations).to_sym,
+                                             restore: info.fetch(:restore).freeze, inner: info.fetch(:inner).freeze,
+                                             tiled: info.fetch(:tiled).map(&:to_sym).freeze))
       })
     end
 
@@ -289,6 +296,13 @@ module GPUI
       request(:font_metrics, decode, family: string(family), **face(size, weight, italic))
     end
 
+    # Load families in the background, so the first text that uses them does not wait.
+    def warm_fonts(*families, weight: :normal, italic: false)
+      raise ArgumentError, "expected 1..64 font families" unless families.length.between?(1, 64)
+
+      enqueue(:warm_fonts, families: families.map { |family| string(family) }, weight: GPUI.send(:font_weight, weight), italic: slant(italic))
+    end
+
     # Measure one line without drawing it. Without a font, use the system font.
     def measure_text(text, size:, font: nil, weight: :normal, italic: false, &callback)
       raise ArgumentError, "missing result block" unless callback
@@ -356,6 +370,11 @@ module GPUI
     # The pointer shape for the drag in progress. Without one, nothing changes.
     def drag_cursor=(cursor)
       enqueue(:drag_cursor, cursor: choice(cursor, StyleDetails::CURSORS))
+    end
+
+    # One pointer shape for the whole window, whatever is under the pointer. nil returns to the elements' own.
+    def window_cursor=(cursor)
+      enqueue(:window_cursor, cursor: cursor.nil? ? nil : choice(cursor, StyleDetails::CURSORS))
     end
 
     # Call while a mouse button is held.
@@ -682,8 +701,10 @@ module GPUI
     def face(size, weight, italic)
       raise ArgumentError, "font size must be in 1..65535" unless size.is_a?(Integer) && size.between?(1, 65_535)
 
-      { size:, weight: GPUI.send(:font_weight, weight), italic: boolean(italic) }
+      { size:, weight: GPUI.send(:font_weight, weight), italic: slant(italic) }
     end
+
+    def slant(italic) = italic == :oblique ? italic : boolean(italic)
 
     def input_areas(areas)
       raise TypeError, "expected an Array of areas" unless areas.is_a?(Array) && areas.all?(Array)

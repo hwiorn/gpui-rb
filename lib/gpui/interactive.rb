@@ -15,14 +15,23 @@ module GPUI
       super
     end
   end
-  ClickEvent = Data.define(:click_count, :shift, :alt, :control, :platform, :keyboard) do
-    def initialize(click_count: 1, shift: false, alt: false, control: false, platform: false, keyboard: false)
-      super
+  ClickEvent = Data.define(:click_count, :shift, :alt, :control, :platform, :keyboard, :x, :y, :key, :first_focus) do
+    def initialize(click_count: 1, shift: false, alt: false, control: false, platform: false, x: nil, y: nil, first_focus: false, **cause)
+      unknown = cause.keys - %i[key keyboard]
+      raise ArgumentError, "unknown keyword: #{unknown.first.inspect}" unless unknown.empty?
+
+      key = cause.fetch(:key) { cause[:keyboard] ? :enter : nil }
+      keyboard = cause.fetch(:keyboard, !key.nil?)
+      raise ArgumentError, "expected :enter or :space key" unless [nil, :enter, :space].include?(key)
+      raise ArgumentError, "keyboard and key disagree" unless keyboard == !key.nil?
+
+      super(click_count:, shift:, alt:, control:, platform:, x:, y:, first_focus:, key:, keyboard:)
     end
 
-    def self.from(click_count, flags, keyboard)
+    def self.from(click_count, flags, key, place, first_focus)
+      x, y = place
       new(click_count:, shift: flags.anybits?(1), alt: flags.anybits?(2), control: flags.anybits?(4),
-          platform: flags.anybits?(8), keyboard:)
+          platform: flags.anybits?(8), x:, y:, key: key&.to_sym, first_focus:)
     end
 
     # Only a block that requires an argument gets the event, so older blocks see no change.

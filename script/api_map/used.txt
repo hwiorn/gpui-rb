@@ -100,6 +100,7 @@
 (types)::KeyBinding
 (types)::KeyDownEvent
 (types)::KeyUpEvent
+(types)::KeyboardButton
 (types)::Keystroke
 (types)::LayoutId
 (types)::Length
@@ -184,6 +185,7 @@
 (types)::TitlebarOptions
 (types)::TouchPhase
 (types)::Transformation
+(types)::TransformationMatrix
 (types)::TruncateFrom
 (types)::UTF16Selection
 (types)::Underline
@@ -401,6 +403,8 @@ BackgroundExecutor::timer
 BorderStyle::Dashed
 BorderStyle::Solid
 Bounds::bottom
+Bounds::bottom_right
+Bounds::center
 Bounds::centered
 Bounds::contains
 Bounds::extend
@@ -427,8 +431,9 @@ BoxShadow::new
 BoxShadow::offset
 BoxShadow::spread_radius
 Capslock::on
+ClickEvent::Keyboard
 ClickEvent::click_count
-ClickEvent::is_keyboard
+ClickEvent::first_focus
 ClickEvent::modifiers
 ClickEvent::mouse_position
 ClickEvent::position
@@ -626,11 +631,11 @@ FollowMode::Normal
 FollowMode::Tail
 Font::family
 Font::features
-Font::italic
 Font::style
 Font::weight
 FontFallbacks::from_fonts
 FontMetrics::ascent
+FontMetrics::bounding_box
 FontMetrics::cap_height
 FontMetrics::descent
 FontMetrics::units_per_em
@@ -639,6 +644,7 @@ FontRun::font_id
 FontRun::len
 FontStyle::Italic
 FontStyle::Normal
+FontStyle::Oblique
 FontWeight::BLACK
 FontWeight::BOLD
 FontWeight::EXTRA_BOLD
@@ -690,6 +696,7 @@ Hsla::opacity
 Hsla::s
 Image::bytes
 Image::empty
+Image::format
 Image::from_bytes
 Image::id
 Image::remove_asset
@@ -701,9 +708,12 @@ ImageCacheItem::new
 ImageCacheProvider::provide
 ImageFormat::Bmp
 ImageFormat::Gif
+ImageFormat::Ico
 ImageFormat::Jpeg
 ImageFormat::Png
+ImageFormat::Pnm
 ImageFormat::Svg
+ImageFormat::Tiff
 ImageFormat::Webp
 ImageSource::Custom
 ImageSource::Resource
@@ -837,6 +847,8 @@ KeybindingKeystroke::display
 KeybindingKeystroke::key
 KeybindingKeystroke::modifiers
 KeybindingKeystroke::unparse
+KeyboardButton::Enter
+KeyboardButton::Space
 KeyboardClickEvent::bounds
 KeyboardClickEvent::button
 KeyboardInteractivity::None
@@ -1027,6 +1039,7 @@ PathBuilder::scale
 PathBuilder::stroke
 PathBuilder::style
 PathBuilder::transform
+PathBuilder::translate
 PathBuilder::with_style
 PathCurve::a
 PathCurve::b
@@ -1127,6 +1140,7 @@ PlatformKeyboardLayout::name
 PlatformTextSystem::add_fonts
 PlatformTextSystem::advance
 PlatformTextSystem::all_font_names
+PlatformTextSystem::prewarm_fonts
 PlatformWindow::activate
 PlatformWindow::appearance
 PlatformWindow::bounds
@@ -1134,6 +1148,7 @@ PlatformWindow::capslock
 PlatformWindow::display
 PlatformWindow::draw
 PlatformWindow::gpu_specs
+PlatformWindow::inner_window_bounds
 PlatformWindow::is_fullscreen
 PlatformWindow::is_hovered
 PlatformWindow::is_maximized
@@ -1170,7 +1185,9 @@ PlatformWindow::titlebar_double_click
 PlatformWindow::toggle_fullscreen
 PlatformWindow::toggle_simple_fullscreen
 PlatformWindow::toggle_window_tab_overview
+PlatformWindow::window_bounds
 PlatformWindow::window_controls
+PlatformWindow::window_decorations
 Point::clamp
 Point::map
 Point::max
@@ -1312,6 +1329,7 @@ ShapedGlyph::index
 ShapedGlyph::is_emoji
 ShapedGlyph::position
 ShapedGlyphs::push
+ShapedGlyphs::translate
 ShapedGlyphs::with_capacity
 ShapedLine::cursor
 ShapedLine::len
@@ -1322,6 +1340,7 @@ ShapedLine::text
 ShapedLine::width
 ShapedRun::font_id
 ShapedRun::glyphs
+Size::center
 Size::height
 Size::map
 Size::max
@@ -1510,7 +1529,6 @@ Styled::h
 Styled::h_full
 Styled::inset
 Styled::invisible
-Styled::italic
 Styled::items_baseline
 Styled::items_center
 Styled::items_end
@@ -1538,7 +1556,6 @@ Styled::mr
 Styled::mt
 Styled::mx
 Styled::my
-Styled::not_italic
 Styled::opacity
 Styled::overflow_hidden
 Styled::p
@@ -1683,6 +1700,7 @@ TextSystem::add_fonts
 TextSystem::advance
 TextSystem::all_font_names
 TextSystem::ascent
+TextSystem::bounding_box
 TextSystem::cap_height
 TextSystem::ch_advance
 TextSystem::descent
@@ -1690,6 +1708,7 @@ TextSystem::em_advance
 TextSystem::get_font_for_id
 TextSystem::line_wrapper
 TextSystem::new
+TextSystem::prewarm_fonts
 TextSystem::resolve_font
 TextSystem::units_per_em
 TextSystem::x_height
@@ -1730,6 +1749,7 @@ TouchPhase::Started
 Transformation::alpha
 Transformation::rotate
 Transformation::scale
+Transformation::translate
 Transformation::with_alpha
 Transformation::with_rotation
 Transformation::with_scaling
@@ -1737,6 +1757,8 @@ Transformation::with_translation
 TransformationMatrix::apply
 TransformationMatrix::rotate
 TransformationMatrix::scale
+TransformationMatrix::translate
+TransformationMatrix::unit
 TruncateFrom::End
 UTF16Selection::range
 UTF16Selection::reversed
@@ -1798,6 +1820,7 @@ Window::focused
 Window::gpu_specs
 Window::handle_input
 Window::has_active_prompt
+Window::inner_window_bounds
 Window::is_a11y_active
 Window::is_fullscreen
 Window::is_maximized
@@ -1831,9 +1854,13 @@ Window::on_window_should_close
 Window::paint_drop_shadows
 Window::paint_image
 Window::paint_inset_shadows
+Window::paint_layer
 Window::paint_path
 Window::paint_quad
+Window::paint_svg
+Window::paint_underline
 Window::pending_input_keystrokes
+Window::pixel_snap_point
 Window::play_system_bell
 Window::prevent_default
 Window::preview_file
@@ -1859,6 +1886,7 @@ Window::set_input_region
 Window::set_native_titlebar_visibility
 Window::set_tabbing_identifier
 Window::set_traffic_light_position
+Window::set_window_cursor_style
 Window::set_window_edited
 Window::set_window_title
 Window::show_character_palette
@@ -1877,7 +1905,9 @@ Window::toggle_simple_fullscreen
 Window::toggle_window_tab_overview
 Window::use_keyed_state
 Window::viewport_size
+Window::window_bounds
 Window::window_controls
+Window::window_decorations
 Window::window_handle
 Window::with_content_mask
 Window::with_element_state
@@ -1958,6 +1988,7 @@ WindowParams::titlebar
 WindowParams::use_display_p3
 WindowParams::window_min_size
 WindowTextSystem::ascent
+WindowTextSystem::bounding_box
 WindowTextSystem::cap_height
 WindowTextSystem::descent
 WindowTextSystem::new
