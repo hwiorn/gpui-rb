@@ -108,6 +108,10 @@ checks the initial frame without a desktop. Omit `--inspect` to interact with it
 result. Use it to check a real desktop by hand. Opened links reach only an
 application bundle, so that part has no effect when run from a terminal.
 
+[marks](marks.rb) shows canvas borders, SVG, underlines, decorated labels and
+layers, a PNM image and oblique text, what a click reports, the window cursor
+and how the window describes its frame.
+
 These are not counted as upstream programs. Run them with `gpui run examples/FILE.rb` from the checkout.
 
 - [Container query](container_query.rb): switch layout at the width assigned to a child.

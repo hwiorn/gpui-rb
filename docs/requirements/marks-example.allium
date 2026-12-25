@@ -1,0 +1,1 @@
+entity GPUI MarksExample: developer_runs_the_marks_example → borders_svg_underlines_layers_and_decorated_labels_are_drawn AND clicks_report_their_place_and_key AND the_window_cursor_can_be_switched AND the_window_describes_its_frame AND pnm_and_oblique_text_are_shown
