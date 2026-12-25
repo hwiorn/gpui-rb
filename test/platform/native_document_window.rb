@@ -236,6 +236,23 @@ class PlatformDocumentWindowTest < Minitest::Test
     assert_includes displays.map(&:index), info.display
   end
 
+  # allium:GPUI/QuitRequest
+  def test_the_system_quit_question
+    answers = [false, true]
+    asked = -> { GPUI.desktop.document_path = "/mock/asked.txt" unless answers.first; answers.shift }
+    assert_equal [false, true, "/mock/asked.txt", true], trace("ask quit", "wait", "open", "path", "ask quit", on_close_request: asked)
+    problem = IOError.new("disk")
+    caught = assert_raises(IOError) { trace("ask quit", "wait", on_close_request: -> { raise problem }) }
+    assert_same problem, caught
+  end
+
+  # allium:GPUI/QuitRequest
+  def test_appkit_asks_through_the_application_delegate
+    skip "macOS only" unless RUBY_PLATFORM.include?("darwin")
+    answers = [false, true]
+    assert_equal [0, 1], trace("system quit", "wait", "system quit", on_close_request: -> { answers.shift })
+  end
+
   # allium:GPUI/WindowPlacement
   def test_unknown_restore_bounds_are_nil
     seen = []
@@ -813,6 +830,22 @@ class PlatformDocumentWindowTest < Minitest::Test
     run.call(:surface, "keys b")
     run.call(:scope, "keys c")
     assert_equal ["b", [:scope, "c"]], keys
+  end
+
+  # allium:GPUI/LazyFocus
+  def test_focus_reaches_rows_and_container_queries
+    fields = Array.new(3) { GPUI.state("") }
+    view = lambda do |ui|
+      ui.list(count: 2, height: 100) { |row, index| row.input(fields[index], focus_key: index) }
+      ui.container_query(height: 60) { |box, _, _| box.input(fields[2], focus_key: :box) }
+    end
+    trace("activate", "wait", "keys a", on_open: -> { GPUI.desktop.focus(1) }, &view)
+    trace("activate", "wait", "keys b", on_open: -> { GPUI.desktop.focus(:box) }, &view)
+    assert_equal ["", "a", "b"], fields.map(&:value)
+    # Asked for by a key while nothing else changes, and left again by the user.
+    commands = GPUI::Commands.new.register(:jump, shortcut: "ctrl-j") { GPUI.desktop.focus(0) }
+    trace("activate", "wait", "keys tab", "keys ctrl-j", "wait", "keys c", "keys tab", "keys d", "wait", "keys e", commands:, &view)
+    assert_equal ["c", "ade", "b"], fields.map(&:value)
   end
 
   # allium:GPUI/FocusControl

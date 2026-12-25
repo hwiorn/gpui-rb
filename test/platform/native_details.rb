@@ -271,6 +271,12 @@ class NativeDetailsPlatformTest < Minitest::Test
     end
   end
 
+  # allium:GPUI/ObliqueSpan
+  def test_oblique_spans_are_their_own_style
+    width = ->(italic) { draw { |ui| ui.rich_text(size: 20) { |line| line.span("x", italic:) } }.fetch("glyphs").last.fetch("box")[2] }
+    assert_equal 3, [false, true, :oblique].map(&width).uniq.length
+  end
+
   # allium:GPUI/ObliqueText
   def test_oblique_text_is_its_own_style
     width = ->(italic) { draw { |ui| ui.text("x", size: 20, style: GPUI.style(italic:)) }.fetch("glyphs").last.fetch("box")[2] }

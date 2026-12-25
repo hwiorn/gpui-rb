@@ -212,7 +212,7 @@ See [CLI usage](CLI.md) for scaffolding, inspection, and process restart.
   [rich text](examples/rich_text.rb) displays inline spans without an editor.
 - [Calculator](examples/calculator.rb) uses a grid of ordinary buttons.
   [Forms](examples/forms.rb) adds single choice, integer stepper and progress.
-  [Slider](examples/slider.rb) adjusts a bounded integer with the mouse,
+  [Slider](examples/slider.rb) adjusts a bounded number, in whole or decimal steps, with the mouse,
   arrows, Home or End. [Search](examples/search.rb) combines a text filter
   with virtual results; create the picker once outside the render block.
 - [Adaptive layout](examples/adaptive.rb) shows `align:`, `justify:`, `wrap:`,
@@ -281,7 +281,9 @@ See [CLI usage](CLI.md) for scaffolding, inspection, and process restart.
   `replace: false` to `store_credential` to keep an existing item (macOS only).
 - For unsaved work, return `false` from `on_close_request:` to keep the window
   open, ask with `GPUI.desktop.prompt`, then call `GPUI.desktop.close`.
-  Quitting the whole application on macOS does not ask, so save drafts early.
+  Cmd-Q, the Dock and logging out ask every window the same question on macOS, and one
+  `false` keeps the application open. After `true` the process can end before queued
+  commands run, so save with ordinary Ruby calls.
   `on_activate:` receives `true` or `false` when the window gains or loses focus.
 - [Workspace](examples/workspace.rb) combines movable dock tabs, a multiline
   note and a 100,000-row simulated feed. [Drag and drop](examples/drag.rb)

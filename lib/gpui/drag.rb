@@ -220,11 +220,18 @@ module GPUI
   end
 
   class Session
-    def can_drop?(source, target)
+    # What a gesture carries, or nil once its window is closed or no longer offers it.
+    def dragged(source)
+      raise IndexError, "invalid source token" unless source.is_a?(Integer) && source.positive?
+
+      @drag_sources[source] unless @desktop.closed?
+    end
+
+    # The source can belong to another window of the application.
+    def can_drop?(source, target, from = self)
       return false if @desktop.closed?
 
-      raise IndexError, "invalid source token" unless source.is_a?(Integer) && source.positive?
-      item = @drag_sources[source]
+      item = from&.dragged(source)
       return false unless item
 
       handlers = @drop_targets[target]
@@ -237,11 +244,11 @@ module GPUI
       result
     end
 
-    def drag_highlight(source, target)
+    def drag_highlight(source, target, from = self)
       return if @desktop.closed?
 
       handlers = @drop_targets[target]
-      item = @drag_sources[source]
+      item = from&.dragged(source)
       return unless item && handlers && matches_payload?(handlers, item)
 
       style = handlers[:drag_over]
@@ -257,19 +264,23 @@ module GPUI
       @drag_visuals[source] if !@desktop.closed? && @drag_sources.key?(source)
     end
 
-    def transfer(source, target)
-      return JSON.generate(patch: []) unless can_drop?(source, target)
+    def transfer(source, target, from = self)
+      return JSON.generate(patch: []) unless can_drop?(source, target, from)
 
-      in_window { @drop_targets[target].fetch(:on_drop).call(@drag_sources.fetch(source).payload) }
+      # The question can close the window the payload comes from.
+      item = from.dragged(source)
+      return JSON.generate(patch: []) unless item
+
+      in_window { @drop_targets[target].fetch(:on_drop).call(item.payload) }
       update(nil)
     end
 
-    def drag_move(source, target, bounds)
+    def drag_move(source, target, bounds, from = self)
       return JSON.generate(patch: []) if @desktop.closed?
 
       handlers = @drop_targets[target]
       callback = handlers&.fetch(:on_drag_move, nil)
-      item = @drag_sources[source]
+      item = from&.dragged(source)
       return JSON.generate(patch: []) unless callback && item && matches_payload?(handlers, item)
       unless bounds.is_a?(Array) && bounds.length == 4 &&
              bounds.all? { |n| (n.is_a?(Integer) || n.is_a?(Float)) && n.to_f.finite? } &&
@@ -387,9 +398,7 @@ module GPUI
   end
 
   def self.dispatch_transfer(source_route, target_route, source, target)
-    return unless source_route == target_route
-
-    @windows.fetch(target_route).transfer(source, target)
+    @windows.fetch(target_route).transfer(source, target, @windows.find(source_route))
   rescue Exception => error # Keep the original exception for GPUI.windows to raise after native teardown.
     @callback_error ||= error
     raise
@@ -398,10 +407,15 @@ module GPUI
   def self.dispatch_drag(route, kind, *args)
     window = @windows.fetch(route)
     case kind
-    when "highlight" then JSON.generate(window.drag_highlight(*args))
+    when "highlight", "permit", "move"
+      from, source, target, *bounds = args
+      from = @windows.find(from)
+      case kind
+      when "highlight" then JSON.generate(window.drag_highlight(source, target, from))
+      when "permit" then window.can_drop?(source, target, from)
+      else window.drag_move(source, target, *bounds, from)
+      end
     when "visual" then JSON.generate(window.drag_visual(*args))
-    when "permit" then window.can_drop?(*args)
-    when "move" then window.drag_move(*args)
     when "aux" then window.drag_aux(*args)
     when "export" then JSON.generate(window.drag_export(*args))
     when "exit" then window.file_drop_exit(*args)

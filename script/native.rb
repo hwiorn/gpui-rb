@@ -13,7 +13,8 @@ module Native
   TRIPLES = {
     "arm64-darwin" => "aarch64-apple-darwin", "x86_64-darwin" => "x86_64-apple-darwin",
     "x86_64-linux-gnu" => "x86_64-unknown-linux-gnu", "aarch64-linux-gnu" => "aarch64-unknown-linux-gnu",
-    "x64-mingw-ucrt" => "x86_64-pc-windows-gnu"
+    "x86_64-linux-musl" => "x86_64-unknown-linux-musl", "aarch64-linux-musl" => "aarch64-unknown-linux-musl",
+    "x64-mingw-ucrt" => "x86_64-pc-windows-gnu", "aarch64-mingw-ucrt" => "aarch64-pc-windows-gnullvm"
   }.freeze
   TARGETS = TRIPLES.keys.freeze
   NOTICES = "THIRD_PARTY_NOTICES.json"
@@ -40,6 +41,9 @@ module Native
     target
   end
 
+  # Windows on ARM has had official Ruby builds since 3.4.
+  def required_abis(target) = target == "aarch64-mingw-ucrt" ? ABIS.drop_while { |abi| abi != "3.4" } : ABIS
+
   def abis(list)
     parts = list.split(",", -1)
     raise ArgumentError, "expected contiguous supported ABIs" if parts.empty? || !ABIS.each_cons(parts.size).include?(parts)
@@ -58,11 +62,14 @@ module Native
     sha.hexdigest
   end
 
-  def build_environment(env = ENV, home = Dir.home, cargo = env.fetch("CARGO_HOME", File.join(home, ".cargo")))
+  def build_environment(env = ENV, home = Dir.home, cargo = env.fetch("CARGO_HOME", File.join(home, ".cargo")),
+                        musl: RUBY_PLATFORM.include?("musl"))
     # RubyGems appends its rb_sys configuration using RUSTFLAGS. An encoded
     # override would silently discard both that configuration and the remaps.
     raise "unset CARGO_ENCODED_RUSTFLAGS for gem builds" if env.key?("CARGO_ENCODED_RUSTFLAGS")
     flags = [env["RUSTFLAGS"]].compact
+    # Rust links musl statically by default, which cannot produce a loadable extension.
+    flags << "-C target-feature=-crt-static" if musl
     {home => "home", File.expand_path(cargo) => "cargo", Dir.pwd => "project"}.each do |path, label|
       raise "build paths must not contain spaces" if path.match?(/\s/)
       flags << "--remap-path-prefix=#{path}=/build/#{label}"
@@ -70,11 +77,11 @@ module Native
     {"RUSTFLAGS" => flags.join(" ")}
   end
 
-  def check_private_paths(binary)
+  def check_private_paths(binary, roots = [Dir.home, Dir.pwd, ENV["CARGO_HOME"]].compact)
     contents = File.binread(binary)
-    roots = [Dir.home, Dir.pwd, ENV["CARGO_HOME"]].compact
-    if roots.any? { |root| contents.include?(File.expand_path(root).b) }
-      raise "extension contains a private build path"
+    roots.each do |root|
+      at = contents.index("#{File.expand_path(root)}/".b) or next
+      raise "extension contains a private build path: #{contents.byteslice(at, 200)[/\A[\x21-\x7e]+/n]}"
     end
   end
 
@@ -148,13 +155,15 @@ module Native
               cpu = target.start_with?("arm64") ? 0x0100000c : 0x01000007
               magic, type, _, kind = header.unpack("V4")
               magic == 0xfeedfacf && type == cpu && [6, 8].include?(kind)
-            when /-linux-gnu$/
+            when /-linux-(gnu|musl)$/
               machine = target.start_with?("aarch64") ? 183 : 62
-              header.start_with?("\x7fELF\x02\x01") && header.unpack("@16v2") == [3, machine]
-            when "x64-mingw-ucrt"
+              header.start_with?("\x7fELF\x02\x01") && header.unpack("@16v2") == [3, machine] &&
+                File.binread(path).include?("libc.musl-") == target.end_with?("musl")
+            when /-mingw-ucrt$/
+              machine = target.start_with?("aarch64") ? 0xaa64 : 0x8664
               offset = header.unpack1("@60V")
               header.start_with?("MZ") && offset + 24 <= File.size(path) &&
-                File.binread(path, 6, offset) == "PE\0\0\x64\x86".b
+                File.binread(path, 6, offset) == "PE\0\0".b + [machine].pack("v")
             end
     raise "wrong format or architecture: #{path}" unless valid
   end

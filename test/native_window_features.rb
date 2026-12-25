@@ -11,6 +11,21 @@ frame = GPUI::Session.new(size: [300, 160], features:) do |ui|
 end.snapshot
 GPUI.send(:native_validate, frame)
 
+# allium:GPUI/LayerShellPlacement
+# allium:GPUI/WindowIcon
+shell = { layer: :top, edges: %i[top left right], margin: [4, 8, 0, 8], reserve: 32, reserve_edge: :top, keyboard: :exclusive, namespace: "bar" }
+strip = JSON.parse(GPUI::Session.new(size: [300, 32], features: GPUI::WindowFeatures.new(kind: :layer_shell, layer_shell: shell,
+                                                                                         icon: "P6 1 1 255\n\xFF\x00\x00".b)) { |ui| ui.text("Bar") }.snapshot)
+GPUI.send(:native_validate, JSON.generate(strip))
+[["layer", "middle"], ["edges", ["center"]], ["margin", [1, 2]], ["keyboard", "always"], ["reserve", -2], ["reserve_edge", "bottom"], ["colour", 1]].each do |key, bad|
+  broken = JSON.parse(JSON.generate(strip))
+  broken["window"]["features"]["layer_shell"][key] = bad
+  GPUI.send(:native_validate, JSON.generate(broken))
+  abort "invalid layer_shell #{key} accepted"
+rescue ArgumentError
+  next
+end
+
 hidden = GPUI::Session.new(size: [250, 180], features: GPUI::WindowFeatures.new(show: false)) do |ui|
   ui.text("Reveal after three seconds")
 end.snapshot

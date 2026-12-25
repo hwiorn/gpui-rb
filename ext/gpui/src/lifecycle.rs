@@ -35,6 +35,7 @@ pub(crate) struct WindowGroup {
     polling: Rc<Cell<bool>>,
     /// The last focus request each window carried out.
     focused: Rc<RefCell<HashMap<u64, u64>>>,
+    pub(crate) drag: crate::window_drag::WindowDrag,
 }
 
 impl WindowGroup {
@@ -43,6 +44,7 @@ impl WindowGroup {
             state: Rc::new(RefCell::new(Shutdown::new(count))),
             polling: Rc::default(),
             focused: Rc::default(),
+            drag: Default::default(),
         }
     }
 

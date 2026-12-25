@@ -67,10 +67,15 @@ The CI matrix targets CRuby 3.2, 3.3, 3.4 and 4.0 on Apple Silicon,
 Intel macOS and GNU Linux (x86_64 and aarch64; Ubuntu 24.04). This is
 a build plan, not a compatibility claim. GNU Linux requires the matching
 glibc baseline and graphics, font, X11 and Wayland runtime libraries; see
-[the runner setup](../script/ci_linux.sh) for Ubuntu packages. musl is not a GNU target. The packager
-recognizes x64-mingw-ucrt PE files, but there is no verified MinGW build
-or Windows CI candidate. Do not advertise Windows support from header
-checks. The Ruby-platform gem requires Cargo and platform build tools;
+[the runner setup](../script/ci_linux.sh) for Ubuntu packages. The packager also knows
+Alpine Linux (x86_64 and aarch64, musl) and Windows with UCRT (x64 and ARM64).
+The platforms workflow builds and checks Alpine on both architectures and
+Windows on ARM; none of them is a release candidate until those jobs have
+passed. No job builds Windows on x64, so it is unverified. Building the source gem on Alpine needs
+`RUSTFLAGS="-C target-feature=-crt-static"`. On Linux, do not build or verify
+packages with `HOME=/root`: accessibility names inside the extension look like
+a path there, so set `HOME` to another directory first. Do not advertise a platform from
+header checks. The Ruby-platform gem requires Cargo and platform build tools;
 use Bundler's force_ruby_platform option to explicitly build from source.
 
 Install json, rexml (~> 3.4), Bundler and Steep (~> 1.10) before verification.

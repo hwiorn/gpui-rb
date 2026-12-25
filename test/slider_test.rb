@@ -46,6 +46,37 @@ class SliderTest < Minitest::Test
     assert_equal 0, value.value
   end
 
+  # allium:GPUI/DecimalSlider
+  def test_decimal_steps_are_exact
+    seen = []
+    value = GPUI.state(0.0)
+    title, surface = slider(value, max: 1, step: 0.1) { |now| seen << now }.children
+    key = ->(name) { surface.handlers.fetch(:key_down).call(GPUI::KeyEvent.new(:key_down, name, false, false, false, false, false)) }
+    assert_equal "Volume: 0.0", title.content
+    10.times { key.call("right") }
+    assert_equal [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0], seen
+    3.times { key.call("left") }
+    assert_equal 0.7, value.value
+    # Width 112 leaves 100 pixels of track after a radius of 6.
+    surface.handlers.fetch(:press).call(GPUI::PointerEvent.new(:press, 6 + 34, 8, 0.0, 0.0, :left, false, false, false, false))
+    assert_equal 0.3, value.value
+    key.call("end")
+    assert_equal 1.0, value.value
+    assert_kind_of Float, value.value
+  end
+
+  # allium:GPUI/DecimalSlider
+  def test_decimal_bounds_and_short_last_step
+    value = GPUI.state(-0.5)
+    _, surface = slider(value, min: -0.5, max: 0.5, step: 0.3).children
+    key = ->(name) { surface.handlers.fetch(:key_down).call(GPUI::KeyEvent.new(:key_down, name, false, false, false, false, false)) }
+    found = 4.times.map { key.call("right"); value.value }
+    assert_equal [-0.2, 0.1, 0.4, 0.5], found
+    key.call("left")
+    assert_equal 0.4, value.value
+    [{ step: 0.0 }, { step: Float::NAN }, { max: Float::INFINITY }].each { |bad| assert_raises(ArgumentError) { slider(GPUI.state(0.5), **bad) } }
+  end
+
   def test_invalid_inputs_do_not_append
     value = GPUI.state(0)
     tree = GPUI.build do |ui|
@@ -57,7 +88,7 @@ class SliderTest < Minitest::Test
       assert_raises(ArgumentError) { ui.slider(" ", value, min: 0, max: 2) }
       assert_raises(TypeError) { ui.slider("N", value, min: 0, max: 2, step: 0.5) }
       assert_raises(TypeError) { ui.slider("N", value, min: 0, max: 2, disabled: 1) }
-      assert_raises(TypeError) { ui.slider("N", GPUI.state(0.0), min: 0, max: 2) }
+      assert_raises(TypeError) { ui.slider("N", GPUI.state("0"), min: 0, max: 2) }
     end
     assert_empty tree.children
   end

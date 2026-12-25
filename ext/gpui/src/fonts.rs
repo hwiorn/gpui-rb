@@ -1,8 +1,8 @@
+pub(super) use super::slant::{Named, Slant};
 use super::weight::Weight;
 use gpui::{
     App, Font, FontStyle, SharedString, TextRun, Window, font, font_name_with_fallbacks, px,
 };
-use serde::Deserialize;
 use serde_json::{Value, json};
 use std::borrow::Cow;
 use std::io::Read;
@@ -129,18 +129,11 @@ fn real_name(family: &str) -> &str {
     font_name_with_fallbacks(family, system)
 }
 
-#[derive(Clone, Copy, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub(super) enum Named {
-    Oblique,
-}
-
-/// Upright or italic as a flag, or a named slant.
-#[derive(Clone, Copy, Deserialize)]
-#[serde(untagged)]
-pub(super) enum Slant {
-    Italic(bool),
-    Named(Named),
+impl Slant {
+    /// The style a range asks for, or nothing to keep the inherited one.
+    pub(super) fn chosen(self) -> Option<FontStyle> {
+        (self != Self::default()).then(|| self.into())
+    }
 }
 
 impl From<Slant> for FontStyle {

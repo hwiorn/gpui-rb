@@ -4,7 +4,7 @@ require_relative "native"
 abort "usage: ruby script/verify_native.rb FILE.gem [--full]" unless ARGV.size == 1 || (ARGV.size == 2 && ARGV.last == "--full")
 path = File.realpath(ARGV.first)
 package = Gem::Package.new(path)
-versions = Native.verify_package(package, Native.platform, ARGV.last == "--full" ? Native::ABIS : nil)
+versions = Native.verify_package(package, Native.platform, ARGV.last == "--full" ? Native.required_abis(Native.platform) : nil)
 spec = package.spec
 abi = RUBY_VERSION.split(".").first(2).join(".")
 abort "incompatible Ruby" unless RUBY_ENGINE == "ruby" && versions.include?(abi)

@@ -1,0 +1,46 @@
+name: More platforms
+'on':
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+env:
+  CARGO_INCREMENTAL: '0'
+
+jobs:
+  alpine:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-24.04, platform: x86_64-linux-musl }
+          - { os: ubuntu-24.04-arm, platform: aarch64-linux-musl }
+    steps:
+      - uses: actions/checkout@v6
+        with: { persist-credentials: false }
+      # JavaScript actions do not run inside ARM Alpine containers, so start one by hand.
+      - run: >-
+          docker run --rm -v "$PWD:/work" -w /work -e CARGO_INCREMENTAL
+          -e PLATFORM=${{ matrix.platform }}
+          ruby:4.0-alpine sh script/ci_alpine.sh
+
+  windows:
+    runs-on: windows-11-arm
+    timeout-minutes: 90
+    defaults:
+      run: { shell: bash }
+    steps:
+      - uses: actions/checkout@v6
+        with: { persist-credentials: false }
+      - uses: ruby/setup-ruby@v1
+        with: { ruby-version: '4.0', rubygems: latest }
+      - run: rustup default stable-aarch64-pc-windows-gnullvm
+      - run: ruby script/native.rb check-host aarch64-mingw-ucrt 4.0
+      - run: ruby script/native.rb compile
+      - run: gem install json 'rexml:~>3.4' minitest --no-document
+      - run: ruby -Ilib -r./native/aarch64-mingw-ucrt/4.0/gpui_native.so test/native_demos.rb

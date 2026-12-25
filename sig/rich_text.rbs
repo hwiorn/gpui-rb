@@ -3,20 +3,20 @@ module GPUI
     attr_reader content: String
     attr_reader color: Integer?
     attr_reader weight: weight
-    attr_reader italic: bool
+    attr_reader italic: bool | :oblique
     attr_reader font: String?
     attr_reader background: Integer?
   end
 
   class Inline
     # Exclusive UTF-8 byte ranges on the assembled paragraph. Ordered within each layer.
-    def run: (Range[Integer] range, ?color: String?, ?background: String?, ?weight: weight?, ?italic: bool?, ?font: String?) -> void
-    def highlight: (Range[Integer] range, ?color: String?, ?background: String?, ?weight: weight?, ?italic: bool?) -> void
+    def run: (Range[Integer] range, ?color: String?, ?background: String?, ?weight: weight?, ?italic: (bool | :oblique)?, ?font: String?) -> void
+    def highlight: (Range[Integer] range, ?color: String?, ?background: String?, ?weight: weight?, ?italic: (bool | :oblique)?) -> void
     def font_family: (Range[Integer] range, String family) -> void
 
     # Append an inline span. Color is optional #RRGGBB. The defaults, :normal and false, keep an
     # inherited weight or slant; they cannot undo one.
-    def span: (String content, ?color: String?, ?weight: weight, ?italic: bool, ?font: String?, ?background: String?) -> void
+    def span: (String content, ?color: String?, ?weight: weight, ?italic: bool | :oblique, ?font: String?, ?background: String?) -> void
   end
 
   class RichText < Data

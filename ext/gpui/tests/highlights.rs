@@ -1,5 +1,7 @@
 #[path = "../src/highlights.rs"]
 mod highlights;
+#[path = "../src/slant.rs"]
+mod slant;
 #[path = "../src/weight.rs"]
 mod weight;
 use highlights::*;

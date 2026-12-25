@@ -40,6 +40,27 @@ class WindowFeaturesTest < Minitest::Test
     assert_equal "layer_shell", window.fetch("features").fetch("kind")
   end
 
+  # allium:GPUI/LayerShellPlacement
+  def test_layer_shell_windows_describe_their_place
+    klass = GPUI::WindowFeatures
+    options = { layer: :top, edges: %i[top left right], margin: [4, 8, 0, 8], reserve: 32, reserve_edge: :top, keyboard: :exclusive, namespace: "bar" }
+    assert_equal options, klass.new(kind: :layer_shell, layer_shell: options).to_h.fetch(:layer_shell)
+    refute klass.new(kind: :layer_shell).to_h.key?(:layer_shell)
+    assert_raises(ArgumentError) { klass.new(layer_shell: { layer: :top }) }
+    [{}, { layer: :middle }, { edges: [] }, { edges: %i[top top] }, { edges: [:center] }, { margin: [1, 2] }, { reserve: -2 },
+     { keyboard: :always }, { namespace: "" }, { namespace: "a\0b" }, { colour: 1 }, { reserve_edge: :top }, { edges: [:left], reserve_edge: :top }].each do |bad|
+      assert_raises(ArgumentError, TypeError, bad.inspect) { klass.new(kind: :layer_shell, layer_shell: bad) }
+    end
+  end
+
+  # allium:GPUI/WindowIcon
+  def test_windows_can_have_an_icon
+    pixel = "P6 1 1 255\n\xFF\x00\x00".b
+    assert_equal pixel.unpack1("H*"), GPUI::WindowFeatures.new(icon: pixel).to_h.fetch(:icon)
+    assert_raises(ArgumentError) { GPUI::WindowFeatures.new(icon: "text") }
+    assert_raises(TypeError) { GPUI::WindowFeatures.new(icon: 1) }
+  end
+
   def test_invalid_combinations_types_and_ranges_fail_before_open
     klass = GPUI::WindowFeatures
     [{ kind: :menu }, { titlebar: :white }, { decorations: :custom }, { background: :red }, { anchor: :other },

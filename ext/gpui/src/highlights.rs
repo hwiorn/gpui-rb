@@ -6,7 +6,7 @@ pub struct Highlight {
     pub end: usize,
     pub color: Option<u32>,
     pub weight: super::weight::Weight,
-    pub italic: bool,
+    pub italic: super::slant::Slant,
 }
 
 // A stale highlight list must never produce slices inside a UTF-8 scalar.

@@ -139,6 +139,9 @@ pub(super) struct Features {
     display_p3: bool,
     traffic_lights: Option<[u16; 2]>,
     frame_rates: Option<FrameRates>,
+    layer_shell: Option<Shell>,
+    /// Encoded image bytes in hex.
+    icon: Option<String>,
 }
 
 #[derive(Clone, Deserialize)]
@@ -184,6 +187,11 @@ impl Features {
         if !self.show && (!matches!(self.kind, Kind::Normal) || !self.focus) {
             return Err("show: false requires a focusable normal window");
         }
+        if let Some(shell) = &self.layer_shell
+            && !(matches!(self.kind, Kind::LayerShell) && shell.valid())
+        {
+            return Err("invalid layer_shell options");
+        }
         if self.position.is_some() && self.anchor.is_some() {
             return Err("choose position or anchor");
         }
@@ -214,8 +222,15 @@ impl Features {
             Kind::Popup => WindowKind::PopUp,
             Kind::Floating => WindowKind::Floating,
             Kind::Dialog => WindowKind::Dialog,
-            Kind::LayerShell => layer_shell(cx)?,
+            Kind::LayerShell => layer_shell(self.layer_shell.as_ref(), cx)?,
         };
+        // Only X11 reads the icon, so leave other systems without the work.
+        if let Some(icon) = &self.icon
+            && cfg!(target_os = "linux")
+        {
+            let bytes = super::image_provider::decode_hex(icon)?;
+            options.icon = Some(super::image_provider::pixels(&bytes)?.into());
+        }
         options.is_movable = self.movable;
         options.is_minimizable = self.minimizable;
         options.app_owns_titlebar_drag = self.titlebar_drag;
@@ -291,24 +306,114 @@ impl Features {
     }
 }
 
+#[derive(Clone, Copy, Deserialize, PartialEq)]
+#[serde(rename_all = "lowercase")]
+enum Edge {
+    Top,
+    Right,
+    Bottom,
+    Left,
+}
+
+#[derive(Clone, Copy, Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum ShellLayer {
+    Background,
+    Bottom,
+    Top,
+    Overlay,
+}
+
+#[derive(Clone, Copy, Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum Keyboard {
+    None,
+    Exclusive,
+    OnDemand,
+}
+
+/// Placement of a layer shell window. The margin is top, right, bottom and left.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+#[cfg_attr(
+    not(all(target_os = "linux", feature = "host-windows")),
+    allow(dead_code)
+)]
+struct Shell {
+    layer: Option<ShellLayer>,
+    edges: Option<Vec<Edge>>,
+    margin: Option<[i32; 4]>,
+    reserve: Option<i32>,
+    reserve_edge: Option<Edge>,
+    keyboard: Option<Keyboard>,
+    namespace: Option<String>,
+}
+
+impl Shell {
+    fn valid(&self) -> bool {
+        let named = |edge| self.edges.as_ref().is_some_and(|all| all.contains(&edge));
+        self.reserve.is_none_or(|n| (-1..=65_535).contains(&n))
+            && self.reserve_edge.is_none_or(named)
+    }
+}
+
 #[cfg(all(target_os = "linux", feature = "host-windows"))]
-fn layer_shell(cx: &App) -> Result<WindowKind, String> {
-    use gpui::layer_shell::{Anchor, KeyboardInteractivity, LayerShellOptions};
+fn layer_shell(wanted: Option<&Shell>, cx: &App) -> Result<WindowKind, String> {
+    use gpui::layer_shell::{Anchor, KeyboardInteractivity, Layer, LayerShellOptions};
 
     if !cx.compositor_name().eq_ignore_ascii_case("wayland") {
         return Err("layer_shell requires a Wayland session".into());
     }
-    Ok(WindowKind::LayerShell(LayerShellOptions {
+    let mut options = LayerShellOptions {
         namespace: "gpui-rb".into(),
         anchor: Anchor::LEFT | Anchor::RIGHT | Anchor::BOTTOM,
         margin: Some((px(0.), px(0.), px(40.), px(0.))),
         keyboard_interactivity: KeyboardInteractivity::None,
         ..Default::default()
-    }))
+    };
+    let Some(shell) = wanted else {
+        return Ok(WindowKind::LayerShell(options));
+    };
+    let anchor = |edge: &Edge| match edge {
+        Edge::Top => Anchor::TOP,
+        Edge::Right => Anchor::RIGHT,
+        Edge::Bottom => Anchor::BOTTOM,
+        Edge::Left => Anchor::LEFT,
+    };
+    if let Some(edges) = &shell.edges {
+        options.anchor = edges.iter().map(anchor).collect();
+        // The usual gap belongs to the usual place.
+        options.margin = None;
+    }
+    if let Some(sides) = shell.margin {
+        let [top, right, bottom, left] = sides.map(|n| px(n as f32));
+        options.margin = Some((top, right, bottom, left));
+    }
+    if let Some(layer) = shell.layer {
+        options.layer = match layer {
+            ShellLayer::Background => Layer::Background,
+            ShellLayer::Bottom => Layer::Bottom,
+            ShellLayer::Top => Layer::Top,
+            ShellLayer::Overlay => Layer::Overlay,
+        };
+    }
+    if let Some(keyboard) = shell.keyboard {
+        options.keyboard_interactivity = match keyboard {
+            Keyboard::None => KeyboardInteractivity::None,
+            Keyboard::Exclusive => KeyboardInteractivity::Exclusive,
+            Keyboard::OnDemand => KeyboardInteractivity::OnDemand,
+        };
+    }
+    options.exclusive_zone = shell.reserve.map(|n| px(n as f32));
+    options.exclusive_edge = shell.reserve_edge.as_ref().map(anchor);
+    if let Some(namespace) = &shell.namespace {
+        options.namespace.clone_from(namespace);
+    }
+    Ok(WindowKind::LayerShell(options))
 }
 
 #[cfg(not(all(target_os = "linux", feature = "host-windows")))]
-fn layer_shell(_: &App) -> Result<WindowKind, String> {
+fn layer_shell(_: Option<&Shell>, _: &App) -> Result<WindowKind, String> {
     Err("layer_shell requires a Linux Wayland build".into())
 }
 

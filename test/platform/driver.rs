@@ -388,6 +388,117 @@ fn lines(scene: &Scene) -> Vec<serde_json::Value> {
         .collect()
 }
 
+// Open windows at screen places, the last in front, and send [kind, x, y] steps to the first
+// one, as the system does while a button is held. Returns the glyphs it shows
+// after each step, before and after another draw.
+fn test_window_drag(
+    ruby: &Ruby,
+    snapshots: Vec<String>,
+    places: String,
+    steps: String,
+) -> Result<String, Error> {
+    let error = |message: String| Error::new(ruby.exception_runtime_error(), message);
+    let steps: Vec<(String, f32, f32)> =
+        serde_json::from_str(&steps).map_err(|e| error(e.to_string()))?;
+    let places: Vec<(f32, f32)> =
+        serde_json::from_str(&places).map_err(|e| error(e.to_string()))?;
+    let mut app = boxed_app();
+    app.update(bind_navigation);
+    let mut group = WindowGroup::new(snapshots.len());
+    group.drag.stack = |cx| {
+        let mut windows = cx.windows();
+        windows.sort_by_key(|window| std::cmp::Reverse(window.window_id().as_u64()));
+        Some(windows)
+    };
+    let mut handles = Vec::new();
+    for (index, snapshot) in snapshots.iter().enumerate() {
+        let frame = parse_frame(ruby, snapshot)?;
+        let group = group.clone();
+        let place = Bounds::new(
+            point(px(places[index].0), px(places[index].1)),
+            size(px(200.), px(100.)),
+        );
+        let options = WindowOptions {
+            window_bounds: Some(WindowBounds::Windowed(place)),
+            ..Default::default()
+        };
+        let opening = app.update(|cx| {
+            cx.open_window(options, move |window, cx| {
+                let route = window.window_handle().window_id().as_u64();
+                let _ = bridge().and_then(|module| {
+                    module
+                        .funcall::<_, _, magnus::Value>("dispatch_open", (route, index))
+                        .map(drop)
+                        .map_err(|e| e.to_string())
+                });
+                let focus = cx.focus_handle();
+                cx.new(|_| View {
+                    route,
+                    root: frame.root,
+                    failure: group,
+                    focus,
+                    gestures: Default::default(),
+                    services: Default::default(),
+                })
+            })
+        });
+        let handle = app
+            .foreground_executor()
+            .block_test(opening)
+            .map_err(|e| error(e.to_string()))?;
+        handles.push(AnyWindowHandle::from(handle));
+    }
+    app.run_until_parked();
+    let mut drawn = Vec::new();
+    for (kind, x, y) in steps {
+        let position = point(px(x), px(y));
+        let (button, modifiers) = (MouseButton::Left, Modifiers::default());
+        let event = match kind.as_str() {
+            "down" | "right" => PlatformInput::MouseDown(MouseDownEvent {
+                position,
+                button: if kind == "right" {
+                    MouseButton::Right
+                } else {
+                    button
+                },
+                modifiers,
+                click_count: 1,
+                first_mouse: false,
+            }),
+            "move" => PlatformInput::MouseMove(MouseMoveEvent {
+                position,
+                pressed_button: Some(button),
+                modifiers,
+            }),
+            "up" => PlatformInput::MouseUp(MouseUpEvent {
+                position,
+                button,
+                modifiers,
+                click_count: 1,
+            }),
+            other => return Err(error(format!("unknown step {other}"))),
+        };
+        send_mouse(ruby, &mut app, handles[0], &group, [event])?;
+        app.run_until_parked();
+        let shown = app
+            .update_window(handles[0], |_, window, cx| {
+                let shown = glyphs(window.rendered_scene());
+                window.draw(cx).clear(cx);
+                [shown, glyphs(window.rendered_scene())]
+            })
+            .map_err(|e| error(e.to_string()))?;
+        drawn.push(shown);
+        for handle in &handles {
+            app.update_window(*handle, |_, window, cx| window.draw(cx).clear(cx))
+                .map_err(|e| error(e.to_string()))?;
+        }
+        if let Some(message) = group.take_error() {
+            return Err(error(message));
+        }
+    }
+    Ok(serde_json::json!(drawn).to_string())
+}
+
 // Play [kind, button, x, y] steps and record what is painted after each one.
 fn test_mouse_trace(ruby: &Ruby, snapshots: Vec<String>, steps: String) -> Result<String, Error> {
     let error = |message: String| Error::new(ruby.exception_runtime_error(), message);
@@ -661,6 +772,33 @@ fn first_glyph(window: &Window) -> serde_json::Value {
         .map_or(serde_json::Value::Null, |glyph| glyph["box"][2].clone())
 }
 
+// Send AppKit's question to a delegate class of the name GPUI uses, which this crate does not link.
+#[cfg(target_os = "macos")]
+fn system_quit(group: &WindowGroup, window: &mut gpui::VisualTestContext) -> Result<usize, String> {
+    use objc2::{
+        class, msg_send,
+        rc::Retained,
+        runtime::{AnyClass, AnyObject, ClassBuilder},
+    };
+    let name = c"GPUIApplicationDelegate";
+    if AnyClass::get(name).is_none() {
+        ClassBuilder::new(name, class!(NSObject))
+            .ok_or("no delegate class")?
+            .register();
+    }
+    quit_request::install()?;
+    window
+        .cx
+        .update(|cx| quit_request::listen(group.clone(), cx));
+    let class = AnyClass::get(name).ok_or("no delegate class")?;
+    // SAFETY: the class inherits new from NSObject, and install added the method.
+    unsafe {
+        let delegate: Retained<AnyObject> = msg_send![class, new];
+        let sender: *const AnyObject = std::ptr::null();
+        Ok(msg_send![&*delegate, applicationShouldTerminate: sender])
+    }
+}
+
 fn test_document_window(
     ruby: &Ruby,
     snapshots: Vec<String>,
@@ -791,6 +929,9 @@ fn test_document_window(
             }
             "reopen" => window.cx.update(|cx| open_urls::reopen(&group, cx)),
             "quit" => window.cx.quit(),
+            #[cfg(target_os = "macos")]
+            "system quit" => trace.push(system_quit(&group, &mut window).map_err(error)?.into()),
+            "ask quit" => trace.push(quit_request::allowed(&group, &window.cx.to_async()).into()),
             step if step.starts_with("keys ") => window.simulate_keystrokes(&step[5..]),
             // Buttons click when the key comes up.
             step if step.starts_with("press ") => {
@@ -1351,6 +1492,7 @@ fn init_test_driver(ruby: &Ruby) -> Result<(), Error> {
     module.define_singleton_method("test_draw_windows", function!(test_draw_windows, 2))?;
     module.define_singleton_method("test_draw_labels", function!(test_draw_labels, 1))?;
     module.define_singleton_method("test_mouse_trace", function!(test_mouse_trace, 2))?;
+    module.define_singleton_method("test_window_drag", function!(test_window_drag, 3))?;
     module.define_singleton_method("test_image_asset", function!(test_image_asset, 2))?;
     module.define_singleton_method("test_resize_bounds", function!(test_resize_bounds, 1))?;
     module.define_singleton_method("test_window_options", function!(test_window_options, 1))?;

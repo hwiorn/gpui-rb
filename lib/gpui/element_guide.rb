@@ -16,7 +16,7 @@ module GPUI
     }.freeze
 
     def read(path)
-      text = File.read(path)
+      text = File.read(path, encoding: "UTF-8")
       found = {}
       mod = nil
       text.each_line.with_index(1) do |line, index|

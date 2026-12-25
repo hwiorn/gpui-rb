@@ -58,6 +58,26 @@ class ApplicationFlowTest < Minitest::Test
     session&.close
   end
 
+  # allium:GPUI/LazyFocus
+  def test_a_late_request_expires
+    session = GPUI::Session.new(on_open: -> { GPUI.desktop.focus(:later) }) { |ui| ui.text("x") }
+    session.snapshot
+    session.start
+    session.poll
+    lazy = lambda do
+      session.instance_variable_set(:@lazy_visuals, true)
+      session.send(:grab, :later)
+    ensure
+      session.instance_variable_set(:@lazy_visuals, nil)
+    end
+    assert_equal({ grab: 1 }, lazy.call)
+    assert_empty session.send(:grab, :later), "only content drawn on demand can be late"
+    session.define_singleton_method(:monotonic) { super() + 5 }
+    assert_empty lazy.call
+  ensure
+    session&.close
+  end
+
   # allium:GPUI/FocusControl
   # allium:GPUI/Blur
   def test_blur_replaces_a_focus_request

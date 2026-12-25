@@ -111,11 +111,14 @@ fn drag_value<T: serde::de::DeserializeOwned>(
     route: u64,
     kind: &str,
     source: usize,
-    target: Option<usize>,
+    target: Option<(u64, usize)>,
 ) -> Result<Option<T>, String> {
     let module = bridge()?;
     let json: String = match target {
-        Some(target) => module.funcall("dispatch_drag", (route, kind, source, target)),
+        // The source can belong to another window.
+        Some((from, target)) => {
+            module.funcall("dispatch_drag", (route, kind, from, source, target))
+        }
         None => module.funcall("dispatch_drag", (route, kind, source)),
     }
     .map_err(|e| e.to_string())?;
@@ -225,6 +228,7 @@ impl Source {
         let id = self.id;
         let child = self.child.element(route, failure, window, cx);
         let errors = failure.clone();
+        let group = failure.clone();
         div()
             .id(("drag-source", id))
             .child(child)
@@ -235,7 +239,10 @@ impl Source {
                     owner: cx.weak_entity(),
                     preview: self.preview.clone(),
                 },
-                |drag, _, _, cx| cx.new(|_| drag.clone()),
+                move |drag, _, _, cx| {
+                    group.drag.start(drag.route);
+                    cx.new(|_| drag.clone())
+                },
             )
             .when(self.external, |el| {
                 el.external_drag_payload::<Payload>(move |drag, _, cx| {
@@ -290,10 +297,15 @@ impl Target {
             .when(self.dynamic_drag_over, |el| {
                 let failure = failure.clone();
                 el.drag_over::<Payload>(move |base, drag, _, cx| {
-                    if drag.route != route || failure.failed() {
+                    if failure.failed() {
                         return base;
                     }
-                    match drag_value::<Appearance>(route, "highlight", drag.id, Some(id)) {
+                    match drag_value::<Appearance>(
+                        route,
+                        "highlight",
+                        drag.id,
+                        Some((drag.route, id)),
+                    ) {
                         Ok(Some(style)) => highlight(&style),
                         Ok(None) => base,
                         Err(error) => {
@@ -313,12 +325,15 @@ impl Target {
                 let Some(drag) = item.downcast_ref::<Payload>() else {
                     return false;
                 };
-                if drag.route != route || errors.failed() {
+                if errors.failed() || errors.drag.covered(route) {
                     return false;
                 }
                 match bridge().and_then(|module| {
                     module
-                        .funcall::<_, _, bool>("dispatch_drag", (route, "permit", drag.id, id))
+                        .funcall::<_, _, bool>(
+                            "dispatch_drag",
+                            (route, "permit", drag.route, drag.id, id),
+                        )
                         .map_err(|e| e.to_string())
                 }) {
                     Ok(allowed) => allowed,
@@ -334,10 +349,16 @@ impl Target {
                         let Some(drag) = event.dragged_item().downcast_ref::<Payload>() else {
                             return;
                         };
-                        if drag.route != view.route || view.failure.failed() {
+                        let covered = view.failure.drag.covered(view.route);
+                        if view.failure.failed() || covered && !view.failure.drag.entered() {
                             return;
                         }
-                        let pos = event.event.position - event.bounds.origin;
+                        // Another window took the pointer: report once that it left.
+                        let pos = if covered {
+                            point(px(-1.), px(-1.))
+                        } else {
+                            event.event.position - event.bounds.origin
+                        };
                         let size = event.bounds.size;
                         let bounds = vec![
                             f64::from(f32::from(pos.x)),
@@ -347,7 +368,10 @@ impl Target {
                         ];
                         let result = bridge().and_then(|module| {
                             let json: String = module
-                                .funcall("dispatch_drag", (view.route, "move", drag.id, id, bounds))
+                                .funcall(
+                                    "dispatch_drag",
+                                    (view.route, "move", drag.route, drag.id, id, bounds),
+                                )
                                 .map_err(|e| e.to_string())?;
                             apply_update(&mut view.root, &json)
                         });
@@ -356,7 +380,7 @@ impl Target {
                 ))
             })
             .on_drop(cx.listener(move |view, drag: &Payload, window, cx| {
-                if view.failure.failed() || drag.route != view.route {
+                if view.failure.failed() {
                     return;
                 }
                 cx.stop_propagation();

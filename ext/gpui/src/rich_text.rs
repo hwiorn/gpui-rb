@@ -20,7 +20,7 @@ struct Span {
     content: String,
     weight: weight::Weight,
     color: Option<u32>,
-    italic: bool,
+    italic: fonts::Slant,
     background: Option<u32>,
     font: Option<String>,
 }
@@ -56,7 +56,7 @@ impl Runs {
                 background_color: span.background.map(|color| rgb(color).into()),
                 color: span.color.map(|color| rgb(color).into()),
                 font_weight: span.weight.label(),
-                font_style: span.italic.then_some(FontStyle::Italic),
+                font_style: span.italic.chosen(),
                 ..Default::default()
             };
             highlights.push((start..content.len(), highlight));

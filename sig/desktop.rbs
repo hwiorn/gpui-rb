@@ -58,7 +58,7 @@ module GPUI
 
   # :quit arrives before the application ends and cannot stop it. Save with ordinary
   # Ruby calls there; queued desktop commands may never run. Closing the last window is
-  # not a quit: use on_close_request for that. :reopen is macOS only,
+  # not a quit: use on_close_request for that, which can also refuse a quit on macOS. :reopen is macOS only,
   # :text_scale is Linux only, and :thermal is macOS only.
   type system_event = :sleep | :wake | :thermal | :reopen | :quit | :keyboard_layout | :displays | :text_scale | :window_display | :button_layout | :pending_keys
 

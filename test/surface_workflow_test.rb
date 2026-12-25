@@ -56,9 +56,28 @@ class SurfaceWorkflowTest < Minitest::Test
     assert_match(/^    prism \([\d.]+\)$/, lock, "Ruby 3.2 needs the source fallback")
   end
 
+  # allium:GPUI/PlatformChecks
+  def test_alpine_and_windows_on_arm_build_and_load_the_extension
+    data = workflow("platforms")
+    assert_equal %w[push workflow_dispatch], data.fetch("on").keys.sort
+    alpine, windows = data.fetch("jobs").values_at("alpine", "windows")
+    assert_equal({ "x86_64-linux-musl" => "ubuntu-24.04", "aarch64-linux-musl" => "ubuntu-24.04-arm" },
+                 alpine.dig("strategy", "matrix", "include").to_h { |row| row.values_at("platform", "os") })
+    assert_includes runs(alpine), "sh script/ci_alpine.sh"
+    script = File.read(File.join(ROOT, "script/ci_alpine.sh"))
+    assert_includes script, "target-feature=-crt-static"
+    assert_includes script, "script/check.rb"
+    assert_match(/^export HOME=\/var\/[\w\/-]+$/, script, "a home of /root matches text inside the extension")
+    assert_match(/check-host "\$PLATFORM".*native\.rb compile/m, script)
+    assert_includes runs(alpine), "PLATFORM=${{ matrix.platform }}"
+    assert_equal "windows-11-arm", windows.fetch("runs-on")
+    assert_includes runs(windows), "aarch64-pc-windows-gnullvm"
+    assert_match(/check-host aarch64-mingw-ucrt.*native\.rb compile.*test\/native_demos\.rb/m, runs(windows))
+  end
+
   # allium:GPUI/NativeChecks
   def test_read_only_workflows_do_not_leak_credentials_or_launch_the_desktop
-    %w[ci native].each do |name|
+    %w[ci native platforms].each do |name|
       data = workflow(name)
       assert_equal({ "contents" => "read" }, data.fetch("permissions"))
       data.fetch("jobs").each_value do |job|

@@ -7,6 +7,12 @@ module GPUI
     type anchor = :top_left | :top_center | :top_right | :left_center | :center | :right_center |
                   :bottom_left | :bottom_center | :bottom_right
     type pair = [Integer, Integer]
+    type edge = :top | :right | :bottom | :left
+    # Wayland layer shell placement. Opposite edges stretch the window between them. margin is top, right,
+    # bottom and left. reserve keeps that many pixels free of other windows; -1 ignores what others reserve.
+    # reserve_edge names the edge it belongs to when the edges leave that open.
+    type layer_shell = { ?layer: :background | :bottom | :top | :overlay, ?edges: Array[edge], ?margin: [Integer, Integer, Integer, Integer],
+                         ?reserve: Integer, ?reserve_edge: edge, ?keyboard: :none | :exclusive | :on_demand, ?namespace: String }
     type kind = :normal | :popup | :floating | :dialog | :layer_shell
 
     # Screen coordinates use logical pixels. Anchor offsets are signed x/y deltas.
@@ -14,12 +20,15 @@ module GPUI
     # On macOS, show: false opens a focusable normal window hidden for three seconds.
     # macOS joins windows with the same tab_group into tabs, depending on the user's
     # settings. Give it to every window of the group. Ignored elsewhere.
+    # Without layer_shell options such a window is a strip above the bottom edge that takes no keys.
+    # icon takes encoded image bytes. Only X11 shows it; other systems use the application's own icon.
     def initialize: (?kind: kind, ?titlebar: (:standard | :hidden | :transparent),
                      ?background: (:opaque | :transparent | :blurred), ?decorations: (:client | :server)?,
                      ?position: pair?, ?anchor: anchor?, ?offset: pair?, ?display: (Integer | String)?, ?min_size: pair?,
-                     ?movable: bool, ?minimizable: bool, ?focus: bool, ?show: bool, ?titlebar_drag: bool, ?tab_group: String?, ?maximized: bool, ?display_p3: bool, ?traffic_lights: [Integer, Integer]?, ?frame_rates: frame_rates?) -> void
-    def to_h: () -> Hash[Symbol, Symbol | String | pair | Integer | bool | Hash[Symbol, Integer]]
-    def self.encode: (WindowFeatures features, pair? size) -> Hash[Symbol, Symbol | String | pair | Integer | bool | Hash[Symbol, Integer]]
+                     ?movable: bool, ?minimizable: bool, ?focus: bool, ?show: bool, ?titlebar_drag: bool, ?tab_group: String?, ?maximized: bool, ?display_p3: bool, ?traffic_lights: [Integer, Integer]?, ?frame_rates: frame_rates?,
+                     ?layer_shell: layer_shell?, ?icon: String?) -> void
+    def to_h: () -> Hash[Symbol, Symbol | String | pair | Integer | bool | Hash[Symbol, untyped]]
+    def self.encode: (WindowFeatures features, pair? size) -> Hash[Symbol, Symbol | String | pair | Integer | bool | Hash[Symbol, untyped]]
     def self.native_views?: () -> bool
     def self.layer_shell?: () -> bool
     # True for hosts supporting initially hidden windows and Desktop#hide_application.

@@ -325,13 +325,25 @@ module GPUI
       return true unless @active && @on_close_request && !@desktop.closed?
 
       in_window do
-        answer = @on_close_request.call
-        raise TypeError, "on_close_request must return true or false" unless [true, false].include?(answer)
-
-        @dirty = true
+        answer = close_answer
         @desktop.close if answer && !@desktop.closed?
         answer
       end
+    end
+
+    # The whole application may end. Another window can still refuse, so close nothing.
+    def quit_request
+      return true unless @active && @on_close_request && !@desktop.closed?
+
+      in_window { close_answer }
+    end
+
+    private def close_answer
+      answer = @on_close_request.call
+      raise TypeError, "on_close_request must return true or false" unless [true, false].include?(answer)
+
+      @dirty = true
+      answer
     end
 
     def busy?
@@ -424,8 +436,7 @@ module GPUI
       if wanted == false
         root[:blur] = revision
       elsif !@focus_found
-        # A key that names nothing now must not take the focus when it appears later.
-        @desktop.drop_focus_request
+        miss_focus
       end
       root.merge({ window: @window, menus: @menus, dock: @dock, shortcuts: }.compact)
     end
@@ -487,6 +498,10 @@ module GPUI
       snapshot
     end
 
+    # Seconds for content drawn on demand to answer a focus request.
+    LATE_FOCUS = 1
+    private_constant :LATE_FOCUS
+
     private
 
     def key_event(key, flags, character)
@@ -511,11 +526,31 @@ module GPUI
     # mark can stay while the control does.
     def grab(key)
       wanted, revision = @desktop.focus_request
-      return {} if key.nil? || @focus_found || @lazy_visuals || !key.eql?(wanted)
+      return {} if key.nil? || @focus_found || !key.eql?(wanted)
+
+      late = @late_focus&.first == revision
+      if @lazy_visuals
+        # Other rows may still be drawn, and the bridge ignores a number it has seen.
+        return late && monotonic < @late_focus.last ? { grab: revision } : {}
+      end
+      return {} if late
 
       @focus_found = true
       { grab: revision }
     end
+
+    # Rows, tables and container queries are drawn after the frame, so give them a moment.
+    # A key that names nothing then must not take the focus when it appears later.
+    def miss_focus
+      _, revision = @desktop.focus_request
+      if @late_focus&.first != revision
+        @late_focus = revision && [revision, monotonic + LATE_FOCUS]
+      elsif revision && monotonic >= @late_focus.last
+        @desktop.drop_focus_request
+      end
+    end
+
+    def monotonic = Process.clock_gettime(Process::CLOCK_MONOTONIC)
 
     def track_reads(dependencies)
       previous = Thread.current[:gpui_dependencies]
@@ -802,6 +837,9 @@ module GPUI
       @active.fetch(id)
     end
 
+    # nil for a window that is closed.
+    def find(id) = @active[id]
+
     def resize(id, width, height)
       @active[id]&.resize(width, height) || false
     end
@@ -873,6 +911,9 @@ module GPUI
       session = @active[id]
       session.nil? || (session.close_request && !session.busy?)
     end
+
+    # Whether every window lets the application end. The first refusal decides.
+    def quit_request = @active.values.all?(&:quit_request)
 
     # Whether the application outlives its last window. Only macOS lets the user return.
     def close(id)
@@ -1062,6 +1103,14 @@ module GPUI
     raise
   end
   private_class_method :dispatch_close_request
+
+  def self.dispatch_quit_request
+    @windows.quit_request
+  rescue Exception => error
+    @callback_error ||= error
+    raise
+  end
+  private_class_method :dispatch_quit_request
 
   def self.validate(**options, &block)
     raise ArgumentError, "validate unavailable in headless mode" if Thread.current.thread_variable_get(:gpui_headless)

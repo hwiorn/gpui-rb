@@ -401,14 +401,14 @@ The bridge has a word of the same name for these, but does not use the GPUI item
 | `Window` | `visibility` | Ruby | `on_visibility:` reports each change |
 | `Window` | `window_bounds` | Ruby | `GPUI::WindowInfo#restore` |
 | `WindowParams` | `icon` | Rust | what GPUI hands to a platform; see `WindowOptions` |
-| `WindowOptions` | `icon` | Omitted | the X11 window icon; a desktop entry supplies one |
+| `WindowOptions` | `icon` | Ruby | `icon:` of `GPUI::WindowFeatures`, shown by X11 only |
 | `App` | `shutdown` | Rust | GPUI calls it when the application ends; `GPUI::Desktop#quit` starts that |
 | `Window` | `window_decorations` | Ruby | `GPUI::WindowInfo#decorations` |
-| `Window` | `set_exclusive_edge` | Omitted | layer shell windows use a fixed edge; Wayland cannot be tried on the development machine |
+| `Window` | `set_exclusive_edge` | Omitted | `reserve_edge` of `layer_shell:` sets it when the window opens |
 | `WindowButtonLayout` | `linux_default` | Rust | a fallback layout; `GPUI::Desktop#platform` reports the one in use |
 | `WindowVisibility` | `Hidden`, `Visible` | Ruby | `on_visibility:` receives `false` or `true` |
-| `KeyboardInteractivity` | `Exclusive`, `OnDemand` | Omitted | layer shell windows take no keyboard input |
-| `Layer` | `Background`, `Bottom`, `Overlay`, `Top` | Omitted | layer shell windows use GPUI's default layer |
-| `LayerShellOptions` | `anchor`, `margin`, `namespace`, `keyboard_interactivity`, `exclusive_edge`, `exclusive_zone`, `layer` | Omitted | layer shell windows sit at the bottom of the screen with a fixed margin and no keyboard input; `GPUI::Desktop#exclusive_zone=` changes the zone later |
+| `KeyboardInteractivity` | `Exclusive`, `OnDemand` | Ruby | `keyboard` of `layer_shell:` of `GPUI::WindowFeatures` |
+| `Layer` | `Background`, `Bottom`, `Overlay`, `Top` | Ruby | `layer` of `layer_shell:` of `GPUI::WindowFeatures` |
+| `LayerShellOptions` | `anchor`, `margin`, `namespace`, `keyboard_interactivity`, `exclusive_edge`, `exclusive_zone`, `layer` | Ruby | `layer_shell:` of `GPUI::WindowFeatures`; `GPUI::Desktop#exclusive_zone=` changes the zone later |
 | `PopupAnchor` | * | Omitted | popup windows; GPUI 0.3.0 rejects them on macOS. `GPUI::Builder#anchored` draws inside the window |
 | `PopupGravity` | * | Omitted | popup windows; GPUI 0.3.0 rejects them on macOS. `GPUI::Builder#anchored` draws inside the window |

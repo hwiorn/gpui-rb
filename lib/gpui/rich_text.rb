@@ -14,7 +14,7 @@ module GPUI
 
     def span(content, color: nil, weight: :normal, italic: false, font: nil, background: nil)
       raise TypeError, "expected String" unless content.is_a?(String)
-      raise TypeError, "expected boolean italic" unless italic == true || italic == false
+      raise TypeError, "expected true, false or :oblique italic" unless [true, false, :oblique].include?(italic)
       GPUI.send(:font_weight, weight)
       raise ArgumentError, "too many spans" if @spans.length >= 4096
 
@@ -89,7 +89,7 @@ module GPUI
         raise ArgumentError, "expected ordered, non-overlapping exclusive byte ranges"
       end
       GPUI.send(:font_weight, weight) unless weight.nil?
-      raise ArgumentError, "invalid italic" unless italic.nil? || italic == true || italic == false
+      raise ArgumentError, "invalid italic" unless [nil, true, false, :oblique].include?(italic)
 
       style = Style.new(color:, background:, font:)
       attrs = style.rgb_pixels.slice(:color, :background).merge(weight:, italic:, font: style.font).compact

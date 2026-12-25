@@ -98,7 +98,7 @@ module GPUI
 
     def examples
       require "json"
-      catalog = JSON.parse(File.read(File.join(Checkout::ROOT, "examples", "catalog.json")))
+      catalog = JSON.parse(File.read(File.join(Checkout::ROOT, "examples", "catalog.json"), encoding: "UTF-8"))
       { "official" => "gpui", "community" => "awesome_gpui" }.each_with_object({}) do |(group, folder), index|
         catalog.fetch(group).each do |entry|
           index["#{folder}/#{entry.fetch('name')}"] = entry.fetch("summary")
@@ -163,7 +163,7 @@ module GPUI
     def runtime_manifest(dir)
       path = "#{dir}/runtime.json"
       validate_source(path)
-      data = JSON.parse(File.read(path))
+      data = JSON.parse(File.read(path, encoding: "UTF-8"))
       files = data["files"] if data.is_a?(Hash)
       unless files.is_a?(Array) && files.all?(String) && files.uniq(&:downcase).size == files.size
         raise ArgumentError, "expected unique runtime files"

@@ -93,6 +93,15 @@ class CliTest < Minitest::Test
     refute_includes err, "unrelated native loader"
   end
 
+  def test_commands_read_utf8_files_in_any_locale
+    plain = { "LC_ALL" => "C", "LANG" => "C", "RUBYOPT" => nil }
+    cli = File.expand_path("../bin/gpui", __dir__)
+    [%w[examples], %w[example --inspect hello_world], %w[elements div]].each do |arguments|
+      output, status = Open3.capture2e(plain, RbConfig.ruby, cli, *arguments)
+      assert status.success?, "#{arguments.join(' ')}: #{output.byteslice(0, 300)}"
+    end
+  end
+
   # allium:GPUI/QuickStart allium:GPUI/WorkbenchTemplates
   def test_template_catalog_and_self_contained_projects
     names = %w[hello counter calculator retro planner inventory market studio intake board booking]

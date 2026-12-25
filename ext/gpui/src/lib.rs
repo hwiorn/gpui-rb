@@ -29,9 +29,11 @@ mod menu;
 mod open_urls;
 mod panes;
 mod pixel_surface;
+mod quit_request;
 mod rich_text;
 mod scroll_handle;
 mod shutdown;
+mod slant;
 mod sprite;
 mod style_details;
 mod svg_transform;
@@ -42,6 +44,7 @@ mod uniform;
 mod video;
 mod virtual_table;
 mod weight;
+mod window_drag;
 mod window_features;
 use gpui::{prelude::*, *};
 use lifecycle::WindowGroup;
@@ -1191,6 +1194,7 @@ impl Render for View {
         canvas_image::begin_draw();
         let view = cx.entity().downgrade();
         let cursor = self.services.cursor;
+        let (drag, route) = (self.failure.drag.clone(), self.route);
         if let Node::Root { blur, .. } = &self.root {
             // The window's own handle keeps shortcuts working without a focused control.
             self.failure
@@ -1213,6 +1217,7 @@ impl Render for View {
                         if let Some(cursor) = cursor {
                             window.set_window_cursor_style(cursor);
                         }
+                        drag.listen(route, window);
                         window.on_mouse_event(move |e: &MouseDownEvent, phase, _, cx| {
                             if phase.capture() {
                                 let _ = view.update(cx, |view, _| view.gestures.begin(e.button));
@@ -1423,6 +1428,8 @@ fn run(ruby: &Ruby, snapshots: Vec<String>) -> Result<(), Error> {
     application.run(move |cx: &mut App| {
         inbox.start(cx, failure.clone());
         failure.watch_quit(cx);
+        #[cfg(target_os = "macos")]
+        quit_request::listen(failure.clone(), cx);
         failure.watch_text(cx);
         if let Some(identity) = &frames[0].window.identity {
             desktop::configure(cx, identity, failure.clone());
@@ -1460,6 +1467,11 @@ fn run(ruby: &Ruby, snapshots: Vec<String>) -> Result<(), Error> {
 
 #[magnus::init]
 fn init(ruby: &Ruby) -> Result<(), Error> {
+    // The test driver replaces the platform and registers its own delegate.
+    #[cfg(all(target_os = "macos", feature = "host-windows"))]
+    if let Err(message) = quit_request::install() {
+        return Err(Error::new(ruby.exception_load_error(), message));
+    }
     let module = ruby.define_module("GPUI")?;
     module.define_singleton_method(
         "native_debug_selectors",

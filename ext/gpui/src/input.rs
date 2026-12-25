@@ -1,7 +1,7 @@
 // Adapted from gpui 0.3.0 examples/input.rs (Apache-2.0; see ../LICENSE-APACHE).
 // Copyright 2022 - 2025 Zed Industries, Inc.
 // Changes: state synchronization, keyed lifecycle, scoped shortcuts and GPUI Plain styling.
-use super::{Node, View, WindowGroup, weight};
+use super::{Node, View, WindowGroup, slant, weight};
 use gpui::{prelude::*, *};
 use magnus::prelude::*;
 use std::ops::Range;
@@ -814,8 +814,8 @@ impl Element for TextElement {
                         if let Some(weight) = span.weight.label() {
                             run.font.weight = weight;
                         }
-                        if span.italic {
-                            run.font.style = FontStyle::Italic;
+                        if let Some(style) = span.italic.chosen() {
+                            run.font.style = style;
                         }
                     }
                     if marked {

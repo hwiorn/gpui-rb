@@ -13,7 +13,7 @@ module GPUI
     attr_reader wrap: bool
     attr_reader read_only: bool
     attr_reader on_change: input_handler?
-    attr_reader highlights: Array[{ end: Integer, color: Integer?, bold: bool, italic: bool }]
+    attr_reader highlights: Array[{ end: Integer, color: Integer?, bold: bool, italic: bool | :oblique }]
     attr_reader on_submit: input_handler?
   end
 

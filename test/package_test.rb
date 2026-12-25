@@ -15,6 +15,12 @@ class PackageTest < Minitest::Test
       assert_raises(RuntimeError) { Native.check_private_paths(binary) }
       File.binwrite(binary, "\xFF\0/build/cargo/registry".b)
       Native.check_private_paths(binary)
+      # Another path can continue the name of a private one.
+      File.binwrite(binary, "\0/build/cargo/registry/src#{dir}er.rs\0".b)
+      Native.check_private_paths(binary, [dir])
+      File.binwrite(binary, "\0#{dir}/src/lib.rs\0".b)
+      error = assert_raises(RuntimeError) { Native.check_private_paths(binary, [dir]) }
+      assert_includes error.message, "#{dir}/src/lib.rs"
     end
   end
 
@@ -110,7 +116,7 @@ class ArtifactTest < Minitest::Test
   end
 
   def test_rejects_unsupported_platforms_and_abis
-    %w[x86_64-linux-musl riscv64-linux universal-darwin-25 x86_64-mingw32].each do |value|
+    %w[riscv64-linux-musl riscv64-linux universal-darwin-25 x86_64-mingw32].each do |value|
       assert_raises(ArgumentError) { Native.platform(value) }
     end
     ["", "3.4,3.4", "4.0,3.4", "3.4,", "4.1"].each do |value|
@@ -137,6 +143,35 @@ class ArtifactTest < Minitest::Test
     File.binwrite(path, "MZ".ljust(60, "\0") + [64].pack("V") + "PE\0\0\x64\x86".b.ljust(24, "\0"))
     Native.check_binary(path, "x64-mingw-ucrt")
     assert_raises(RuntimeError) { Native.check_binary(path, TARGET) }
+  end
+
+  # allium:GPUI/MuslGems
+  def test_musl_and_glibc_builds_are_told_apart
+    path = File.join(@tmp, "gpui_native.so")
+    { "x86_64" => 62, "aarch64" => 183 }.each do |cpu, machine|
+      header = "\x7fELF\x02\x01".b.ljust(64, "\0")
+      header[16, 4] = [3, machine].pack("v2")
+      File.binwrite(path, header + "libc.musl-#{cpu}.so.1\0")
+      Native.check_binary(path, "#{cpu}-linux-musl")
+      assert_raises(RuntimeError) { Native.check_binary(path, "#{cpu}-linux-gnu") }
+      File.binwrite(path, header + "libc.so.6\0")
+      assert_raises(RuntimeError) { Native.check_binary(path, "#{cpu}-linux-musl") }
+      assert_equal "#{cpu}-linux-musl", Native.platform("#{cpu}-linux-musl")
+    end
+    flags = ->(musl) { Native.build_environment({}, "/home/runner", "/build/cache", musl:).fetch("RUSTFLAGS") }
+    assert_includes flags.call(true), "-C target-feature=-crt-static"
+    refute_includes flags.call(false), "crt-static"
+  end
+
+  # allium:GPUI/WindowsArmGems
+  def test_windows_on_arm
+    path = File.join(@tmp, "gpui_native.so")
+    File.binwrite(path, "MZ".ljust(60, "\0") + [64].pack("V") + "PE\0\0\x64\xAA".b.ljust(24, "\0"))
+    Native.check_binary(path, "aarch64-mingw-ucrt")
+    assert_raises(RuntimeError) { Native.check_binary(path, "x64-mingw-ucrt") }
+    assert_equal "aarch64-mingw-ucrt", Native.platform("aarch64-mingw-ucrt")
+    assert_equal %w[3.4 4.0], Native.required_abis("aarch64-mingw-ucrt")
+    assert_equal Native::ABIS, Native.required_abis("x86_64-linux-musl")
   end
 
   def test_rejects_nonportable_darwin_install_names

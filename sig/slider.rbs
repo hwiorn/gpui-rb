@@ -1,7 +1,10 @@
 module GPUI
   class Builder
     # Drag or use arrows, Home and End. Reports changes after updating the bound state.
+    # A Float state allows decimal bounds and steps, and every value it takes is a whole number of steps.
     def slider: (String label, State[Integer] value, min: Integer, max: Integer, ?step: Integer,
                  ?width: Integer, ?disabled: bool, ?accent: String, ?focus_key: focus_key?) ?{ (Integer) -> void } -> Layout
+              | (String label, State[Float] value, min: Integer | Float, max: Integer | Float, ?step: Integer | Float,
+                 ?width: Integer, ?disabled: bool, ?accent: String, ?focus_key: focus_key?) ?{ (Float) -> void } -> Layout
   end
 end

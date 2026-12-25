@@ -38,6 +38,48 @@ class DragTest < Minitest::Test
     end
   end
 
+  # allium:GPUI/WindowDrag
+  def test_payloads_reach_other_windows
+    windows = GPUI::Windows.new
+    GPUI.instance_variable_set(:@windows, windows)
+    received = []
+    moved = []
+    channel = GPUI::DragChannel.new
+    card = Object.new
+    windows.window { |ui| ui.draggable(card, channel:) { |source| source.text("A") } }
+    windows.window do |ui|
+      ui.drop_target(channel:, on_drop: ->(item) { received << item }, can_drop: ->(item) { item.equal?(card) }, on_drag_move: ->(event) { moved << event.x },
+                     drag_over: ->(_) { GPUI.style(border: "#112233") }) { |target| target.text("B") }
+    end
+    windows.frames
+    windows.open(80, 0)
+    windows.open(81, 1)
+    # Every update gives targets new numbers, so read the current one.
+    lane = -> { JSON.parse(windows.fetch(81).snapshot).fetch("children").fetch(0).fetch("id") }
+    assert GPUI.send(:dispatch_drag, 81, "permit", 80, 1, lane.call)
+    refute_equal "null", GPUI.send(:dispatch_drag, 81, "highlight", 80, 1, lane.call)
+    GPUI.send(:dispatch_drag, 81, "move", 80, 1, lane.call, [3.0, 4.0, 10.0, 10.0])
+    GPUI.send(:dispatch_transfer, 80, 81, 1, lane.call)
+    assert_equal [[card], [3.0]], [received, moved]
+    # The question itself can take the payload away.
+    leaving = GPUI::Windows.new
+    leaving.window { |ui| ui.draggable("x") { |source| source.text("A") } }
+    leaving.window { |ui| ui.drop_target(on_drop: ->(item) { received << item }, can_drop: ->(_) { leaving.close(90); true }) { |target| target.text("B") } }
+    leaving.frames
+    leaving.open(90, 0)
+    leaving.open(91, 1)
+    leaving.fetch(91).transfer(1, 0, leaving.find(90))
+    assert_equal [card], received
+    windows.close(80)
+    refute GPUI.send(:dispatch_drag, 81, "permit", 80, 1, lane.call)
+    GPUI.send(:dispatch_transfer, 80, 81, 1, lane.call)
+    assert_equal [card], received
+  ensure
+    windows.shutdown
+    GPUI.instance_variable_set(:@windows, nil)
+    GPUI.instance_variable_set(:@callback_error, nil)
+  end
+
   def test_route_and_exception
     windows = GPUI::Windows.new
     GPUI.instance_variable_set(:@windows, windows)
@@ -48,7 +90,7 @@ class DragTest < Minitest::Test
     end
     windows.frames
     windows.open(81, 0)
-    assert_nil GPUI.send(:dispatch_transfer, 80, 81, 1, 0)
+    assert_equal({ "patch" => [] }, JSON.parse(GPUI.send(:dispatch_transfer, 80, 81, 1, 0)), "window 80 is closed")
     assert_same expected, assert_raises(StandardError) { GPUI.send(:dispatch_transfer, 81, 81, 1, 0) }
     assert_same expected, GPUI.instance_variable_get(:@callback_error)
   ensure

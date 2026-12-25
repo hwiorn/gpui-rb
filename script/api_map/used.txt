@@ -28,6 +28,7 @@
 (types)::AnyElement
 (types)::AnyImageCache
 (types)::AnyView
+(types)::AnyWindowHandle
 (types)::App
 (types)::Application
 (types)::AsyncApp
@@ -136,6 +137,7 @@
 (types)::Pixels
 (types)::Platform
 (types)::PlatformDisplay
+(types)::PlatformInput
 (types)::Point
 (types)::Position
 (types)::PowerMode
@@ -231,6 +233,7 @@ AlignContent::Stretch
 Anchor::BOTTOM
 Anchor::LEFT
 Anchor::RIGHT
+Anchor::TOP
 Anchored::anchor
 Anchored::attach
 Anchored::offset
@@ -851,7 +854,9 @@ KeyboardButton::Enter
 KeyboardButton::Space
 KeyboardClickEvent::bounds
 KeyboardClickEvent::button
+KeyboardInteractivity::Exclusive
 KeyboardInteractivity::None
+KeyboardInteractivity::OnDemand
 Keymap::clear
 Keymap::new
 Keystroke::display
@@ -863,8 +868,15 @@ Keystroke::unparse
 KeystrokeEvent::action
 KeystrokeEvent::context_stack
 KeystrokeEvent::keystroke
+Layer::Background
+Layer::Bottom
+Layer::Overlay
+Layer::Top
 LayerShellOptions::anchor
+LayerShellOptions::exclusive_edge
+LayerShellOptions::exclusive_zone
 LayerShellOptions::keyboard_interactivity
+LayerShellOptions::layer
 LayerShellOptions::margin
 LayerShellOptions::namespace
 Length::Auto
@@ -1131,6 +1143,8 @@ PlatformFrameSignal::record
 PlatformFrameSignal::take
 PlatformInfo::os
 PlatformInfo::target
+PlatformInput::MouseMove
+PlatformInput::MouseUp
 PlatformInputHandler::new
 PlatformInputHandler::paste
 PlatformInputHandler::replace_text_in_range
@@ -1370,6 +1384,7 @@ SpringPlayback::Paused
 SpringPlayback::Running
 SpringPlayback::Stopped
 SpringState::position
+SpringTarget::target
 StatefulInteractiveElement::a11y_synthetic_children
 StatefulInteractiveElement::accessibility_id
 StatefulInteractiveElement::active
@@ -1810,6 +1825,7 @@ Window::context_stack
 Window::default_prevented
 Window::defer
 Window::dispatch_action
+Window::dispatch_event
 Window::display
 Window::draw
 Window::drop_image
@@ -1958,6 +1974,7 @@ WindowOptions::app_id
 WindowOptions::app_owns_titlebar_drag
 WindowOptions::display_id
 WindowOptions::focus
+WindowOptions::icon
 WindowOptions::inactive_frame_interval
 WindowOptions::is_minimizable
 WindowOptions::is_movable
@@ -1978,6 +1995,7 @@ WindowParams::app_owns_titlebar_drag
 WindowParams::bounds
 WindowParams::display_id
 WindowParams::focus
+WindowParams::icon
 WindowParams::is_minimizable
 WindowParams::is_movable
 WindowParams::is_resizable
