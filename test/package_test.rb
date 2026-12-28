@@ -28,7 +28,7 @@ class PackageTest < Minitest::Test
     assert_equal "arm64-darwin", Native.platform("arm64-darwin-27")
     assert_equal "x86_64-linux-gnu", Native.platform("x86_64-linux")
     assert_raises(ArgumentError) { Native.platform("unknown") }
-    assert_equal ["3.2", "3.3", "3.4", "4.0"], Native.abis("3.2,3.3,3.4,4.0")
+    assert_equal ["3.2", "3.3", "3.4", "4.0", "4.1"], Native.abis("3.2,3.3,3.4,4.0,4.1")
     assert_raises(ArgumentError) { Native.abis("3.2,3.4") }
     assert_raises(ArgumentError) { Native.abis("../bad") }
   end
@@ -119,7 +119,7 @@ class ArtifactTest < Minitest::Test
     %w[riscv64-linux-musl riscv64-linux universal-darwin-25 x86_64-mingw32].each do |value|
       assert_raises(ArgumentError) { Native.platform(value) }
     end
-    ["", "3.4,3.4", "4.0,3.4", "3.4,", "4.1"].each do |value|
+    ["", "3.4,3.4", "4.0,3.4", "3.4,", "4.2"].each do |value|
       assert_raises(ArgumentError) { Native.abis(value) }
     end
   end
@@ -170,7 +170,7 @@ class ArtifactTest < Minitest::Test
     Native.check_binary(path, "aarch64-mingw-ucrt")
     assert_raises(RuntimeError) { Native.check_binary(path, "x64-mingw-ucrt") }
     assert_equal "aarch64-mingw-ucrt", Native.platform("aarch64-mingw-ucrt")
-    assert_equal %w[3.4 4.0], Native.required_abis("aarch64-mingw-ucrt")
+    assert_equal %w[3.4 4.0 4.1], Native.required_abis("aarch64-mingw-ucrt")
     assert_equal Native::ABIS, Native.required_abis("x86_64-linux-musl")
   end
 

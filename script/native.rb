@@ -9,7 +9,7 @@ require_relative "notices"
 
 module Native
   extend self
-  ABIS = %w[3.2 3.3 3.4 4.0].freeze
+  ABIS = %w[3.2 3.3 3.4 4.0 4.1].freeze
   TRIPLES = {
     "arm64-darwin" => "aarch64-apple-darwin", "x86_64-darwin" => "x86_64-apple-darwin",
     "x86_64-linux-gnu" => "x86_64-unknown-linux-gnu", "aarch64-linux-gnu" => "aarch64-unknown-linux-gnu",

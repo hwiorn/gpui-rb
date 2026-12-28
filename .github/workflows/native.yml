@@ -40,7 +40,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        ruby: ['3.2', '3.3', '3.4', '4.0']
+        ruby: ['3.2', '3.3', '3.4', '4.0', '4.1']
         target:
           - { os: macos-15, platform: arm64-darwin }
           - { os: macos-15-intel, platform: x86_64-darwin }
@@ -98,7 +98,7 @@ jobs:
           pattern: abi-${{ matrix.platform }}-*
           path: native
           merge-multiple: true
-      - run: ruby script/native.rb package "$PLATFORM" 3.2,3.3,3.4,4.0
+      - run: ruby script/native.rb package "$PLATFORM" 3.2,3.3,3.4,4.0,4.1
       - run: cd pkg && shasum -a 256 -- *.gem > SHA256SUMS
       - uses: actions/upload-artifact@v4
         with:
@@ -114,7 +114,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        ruby: ['3.2', '3.3', '3.4', '4.0']
+        ruby: ['3.2', '3.3', '3.4', '4.0', '4.1']
         target:
           - { os: macos-15, platform: arm64-darwin }
           - { os: macos-15-intel, platform: x86_64-darwin }
