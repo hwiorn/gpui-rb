@@ -109,7 +109,7 @@ module GPUI
       return self if other.nil?
       raise TypeError, "expected GPUI::Style" unless other.is_a?(Style)
 
-      with(**other.to_h.compact)
+      Style.new(**to_h.merge(other.to_h.compact))
     end
 
     def pixels
