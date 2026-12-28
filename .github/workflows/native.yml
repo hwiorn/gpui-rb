@@ -270,6 +270,6 @@ jobs:
           owner: '247304'
       - name: Publish to RubyGems
         env:
-          GITHUB_REF_NAME: ${{ inputs.publish_tag }}
+          RELEASE_TAG: ${{ inputs.publish_tag }}
         run: ruby ../script/publish.rb
         working-directory: dist
