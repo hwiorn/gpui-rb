@@ -17,7 +17,9 @@ end
 run_tests = proc do |*args|
   if defined?(Bundler)
     gem_path = Gem.path.join(File::PATH_SEPARATOR)
-    Bundler.with_unbundled_env { run({ "GEM_PATH" => gem_path }, *args) }
+    bin_paths = Gem.path.map { |dir| File.join(dir, "bin") }.select { |dir| File.directory?(dir) }
+    test_path = (bin_paths + [ENV.fetch("PATH")]).uniq.join(File::PATH_SEPARATOR)
+    Bundler.with_unbundled_env { run({ "GEM_PATH" => gem_path, "PATH" => test_path }, *args) }
   else
     run(*args)
   end
