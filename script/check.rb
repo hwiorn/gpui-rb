@@ -14,8 +14,17 @@ def run(*args)
   system(*args, exception: true)
 end
 
-run(RbConfig.ruby, "-Ilib", "-e", 'Dir["test/*_test.rb"].sort.each { |path| require_relative path }')
-run(RbConfig.ruby, "-Ilib", "test/templates.rb")
+run_tests = proc do |*args|
+  if defined?(Bundler)
+    gem_path = Gem.path.join(File::PATH_SEPARATOR)
+    Bundler.with_unbundled_env { run({ "GEM_PATH" => gem_path }, *args) }
+  else
+    run(*args)
+  end
+end
+
+run_tests.call(RbConfig.ruby, "-Ilib", "-e", 'Dir["test/*_test.rb"].sort.each { |path| require_relative path }')
+run_tests.call(RbConfig.ruby, "-Ilib", "test/templates.rb")
 run("steep", "check", "-j1")
 run(RbConfig.ruby, "-Ilib", "test/api_surface.rb")
 run(RbConfig.ruby, "script/api_map.rb")
