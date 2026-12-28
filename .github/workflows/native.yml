@@ -146,6 +146,13 @@ jobs:
         with: { ruby-version: '4.0', rubygems: latest }
       - run: rustup default stable
       - run: cargo fetch --locked --manifest-path ext/gpui/Cargo.toml
+      - run: |
+          cargo_home="${CARGO_HOME:-$HOME/.cargo}"
+          for d in "$cargo_home"/registry/src/index.crates.io-*/gpui-0.3.0; do
+            if [ -f "$d/src/gpui.rs" ]; then
+              ln -sfn "$(basename "$d")" "$(dirname "$d")/gpui"
+            fi
+          done
       - run: gem install json 'rexml:~>3.4' 'steep:~>1.10' --no-document
       - name: Install and exercise the source fallback without a prebuilt extension
         env: { CARGO_NET_OFFLINE: 'true' }
