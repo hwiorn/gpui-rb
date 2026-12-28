@@ -88,10 +88,15 @@ class SurfaceWorkflowTest < Minitest::Test
           refute_match(/gem push|GPUI_GUI_TESTS|lifecycle\.rb|\bsecrets\./, runs(job))
           next
         end
-        if name == "native" && job_name == "publish"
+        if name == "native" && %w[publish publish_existing].include?(job_name)
           assert_equal({ "contents" => "read", "id-token" => "write" }, job.fetch("permissions"))
           assert_equal "release", job.fetch("environment")
-          assert_equal "github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')", job.fetch("if")
+          expected_if = if job_name == "publish"
+                          "github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')"
+                        else
+                          "github.event_name == 'workflow_dispatch' && inputs.publish_tag != ''"
+                        end
+          assert_equal expected_if, job.fetch("if")
           refute_match(/GPUI_GUI_TESTS|lifecycle\.rb|\bsecrets\./, runs(job))
           next
         end
