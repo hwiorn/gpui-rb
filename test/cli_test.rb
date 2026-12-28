@@ -4,13 +4,14 @@ require "tmpdir"
 require "json"
 require "pathname"
 require "shellwords"
+require "bundler"
 
 class CliTest < Minitest::Test
   CLI = File.expand_path("../bin/gpui", __dir__)
 
   # allium:GPUI/CheckoutCLI
   def test_checkout_executable_scaffolds_and_inspects_using_its_own_library
-    env = { "RUBYOPT" => nil, "RUBYLIB" => nil, "BUNDLE_GEMFILE" => nil,
+    env = { "RUBYOPT" => nil, "RUBYLIB" => nil, "BUNDLE_GEMFILE" => nil, "BUNDLE_FROZEN" => nil,
             "PATH" => [File.dirname(RbConfig.ruby), ENV.fetch("PATH")].join(File::PATH_SEPARATOR) }
     command = Gem.win_platform? ? [RbConfig.ruby, CLI] : [CLI]
     out, err, status = Open3.capture3(env, *command, "new", "badge", "--template", "intake", chdir: @root)
@@ -32,7 +33,7 @@ class CliTest < Minitest::Test
     checkout = File.join(@root, "source checkout")
     Dir.mkdir(checkout)
     FileUtils.cp_r(%w[bin lib gpui.gemspec].map { |path| File.expand_path("../#{path}", __dir__) }, checkout)
-    env = { "RUBYOPT" => nil, "RUBYLIB" => nil, "BUNDLE_GEMFILE" => nil }
+    env = { "RUBYOPT" => nil, "RUBYLIB" => nil, "BUNDLE_GEMFILE" => nil, "BUNDLE_FROZEN" => nil }
     out, err, status = Open3.capture3(env, RbConfig.ruby, "--disable-gems", "bin/gpui", "new", "example", chdir: checkout)
     assert status.success?, err
     assert_includes out, "ruby script/native.rb compile"
@@ -79,7 +80,7 @@ class CliTest < Minitest::Test
       require "gpui"
       GPUI.validate { |ui| ui.text("No window") }
     RUBY
-    env = { "RUBYOPT" => nil, "RUBYLIB" => nil, "BUNDLE_GEMFILE" => nil }
+    env = { "RUBYOPT" => nil, "RUBYLIB" => nil, "BUNDLE_GEMFILE" => nil, "BUNDLE_FROZEN" => nil }
     _, err, status = Open3.capture3(env, RbConfig.ruby, "-Ilib", "validate.rb", chdir: @root)
     refute status.success?
     assert_includes err, "ruby script/native.rb compile"
@@ -97,7 +98,7 @@ class CliTest < Minitest::Test
     plain = { "LC_ALL" => "C", "LANG" => "C", "RUBYOPT" => nil }
     cli = File.expand_path("../bin/gpui", __dir__)
     [%w[examples], %w[example --inspect hello_world], %w[elements div]].each do |arguments|
-      output, status = Open3.capture2e(plain, RbConfig.ruby, cli, *arguments)
+      output, status = Bundler.with_unbundled_env { Open3.capture2e(plain, RbConfig.ruby, cli, *arguments) }
       assert status.success?, "#{arguments.join(' ')}: #{output.byteslice(0, 300)}"
     end
   end
@@ -142,7 +143,7 @@ class CliTest < Minitest::Test
   end
 
   def invoke(*args, success: true)
-    out, err, status = Open3.capture3(RbConfig.ruby, CLI, *args, chdir: @dir)
+    out, err, status = Bundler.with_unbundled_env { Open3.capture3(RbConfig.ruby, CLI, *args, chdir: @dir) }
     assert_equal success, status.success?, "#{out}\n#{err}"
     out
   end
@@ -183,15 +184,17 @@ class CliTest < Minitest::Test
     file = File.join(@dir, "app.rb")
     File.write(file, 'STDOUT.sync = true; puts "ready"; sleep 10')
     require "timeout"
-    Open3.popen2e(RbConfig.ruby, CLI, "dev", chdir: @dir) do |_, stream, process|
-      Timeout.timeout(8) do
-        assert_equal "ready\n", stream.gets
-        File.write(file, 'puts "reloaded"')
-        assert_equal "reloaded\n", stream.gets
-        assert process.value.success?
+    Bundler.with_unbundled_env do
+      Open3.popen2e(RbConfig.ruby, CLI, "dev", chdir: @dir) do |_, stream, process|
+        Timeout.timeout(8) do
+          assert_equal "ready\n", stream.gets
+          File.write(file, 'puts "reloaded"')
+          assert_equal "reloaded\n", stream.gets
+          assert process.value.success?
+        end
+      ensure
+        Process.kill("TERM", process.pid) if process.alive?
       end
-    ensure
-      Process.kill("TERM", process.pid) if process.alive?
     end
   end
 end

@@ -4,6 +4,7 @@ require "minitest/autorun"
 require "yaml"
 require "open3"
 require "tmpdir"
+require "bundler"
 require_relative "../script/native"
 
 class SurfaceWorkflowTest < Minitest::Test
@@ -80,7 +81,21 @@ class SurfaceWorkflowTest < Minitest::Test
     %w[ci native platforms].each do |name|
       data = workflow(name)
       assert_equal({ "contents" => "read" }, data.fetch("permissions"))
-      data.fetch("jobs").each_value do |job|
+      data.fetch("jobs").each do |job_name, job|
+        if name == "native" && job_name == "release"
+          assert_equal({ "contents" => "write" }, job.fetch("permissions"))
+          assert_equal "github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')", job.fetch("if")
+          refute_match(/gem push|GPUI_GUI_TESTS|lifecycle\.rb|\bsecrets\./, runs(job))
+          next
+        end
+        if name == "native" && job_name == "publish"
+          assert_equal({ "contents" => "read", "id-token" => "write" }, job.fetch("permissions"))
+          assert_equal "release", job.fetch("environment")
+          assert_equal "github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')", job.fetch("if")
+          refute_match(/GPUI_GUI_TESTS|lifecycle\.rb|\bsecrets\./, runs(job))
+          next
+        end
+
         refute job.key?("permissions")
         next if job["uses"]
 
@@ -128,9 +143,9 @@ class SurfaceWorkflowTest < Minitest::Test
     assert_match(/gem build gpui\.gemspec.*gem install .*--local.*test\/installed\.rb/m, runs(jobs.fetch("source")))
     assert_equal %w[source verify], jobs.dig("assemble", "needs").sort
     assert_includes runs(jobs.fetch("assemble")), "ruby script/candidates.rb"
-    assert_equal ["assemble"], jobs.select { |_, job|
+    assert_equal %w[assemble publish release], jobs.select { |_, job|
       job.fetch("steps", []).any? { |step| step.dig("with", "name") == "verified-gems" }
-    }.keys
+    }.keys.sort
   end
 
   # allium:GPUI/NativeCandidates
@@ -148,7 +163,9 @@ class SurfaceWorkflowTest < Minitest::Test
     abi = RUBY_VERSION.split(".").first(2).join(".")
     host = Native.platform
     [[host, abi, true], [host, "0.0", false], ["not-#{host}", abi, false]].each do |platform, expected, valid|
-      _, err, status = Open3.capture3(RbConfig.ruby, "script/native.rb", "check-host", platform, expected, chdir: ROOT)
+      _, err, status = Bundler.with_unbundled_env do
+        Open3.capture3(RbConfig.ruby, "script/native.rb", "check-host", platform, expected, chdir: ROOT)
+      end
       assert_equal valid, status.success?, err
       assert_match(/runner mismatch/, err) unless valid
     end
@@ -160,7 +177,9 @@ class SurfaceWorkflowTest < Minitest::Test
     expected = "v#{Native.spec.version}"
     [%w[branch main], ["tag", expected], %w[tag v9.9.9], ["tag", "v$(false)"]].each do |type, name|
       env = { "GITHUB_REF_NAME" => name, "GITHUB_REF_TYPE" => type }
-      _, err, status = Open3.capture3(env, "bash", "-eo", "pipefail", "-c", gate, chdir: ROOT)
+      _, err, status = Bundler.with_unbundled_env do
+        Open3.capture3(env, "bash", "-eo", "pipefail", "-c", gate, chdir: ROOT)
+      end
       assert_equal type == "branch" || name == expected, status.success?, "#{name}: #{err}"
     end
   end
