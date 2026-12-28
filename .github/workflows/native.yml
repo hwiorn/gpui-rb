@@ -55,6 +55,14 @@ jobs:
       - run: rustup default stable
       - run: ruby script/native.rb check-host "$PLATFORM" "$ABI"
       - run: cargo fetch --locked --manifest-path ext/gpui/Cargo.toml
+      - if: runner.os == 'macOS'
+        run: |
+          cargo_home="${CARGO_HOME:-$HOME/.cargo}"
+          for d in "$cargo_home"/registry/src/index.crates.io-*/gpui-0.3.0; do
+            if [ -f "$d/src/gpui.rs" ]; then
+              ln -sfn "$(basename "$d")" "$(dirname "$d")/gpui"
+            fi
+          done
       - run: ruby script/native.rb compile
         env: { CARGO_NET_OFFLINE: 'true' }
       - uses: actions/upload-artifact@v4
