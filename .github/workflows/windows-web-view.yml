@@ -1,0 +1,43 @@
+name: Windows web view
+'on':
+  push:
+    branches: [windows-web-view]
+permissions: { contents: read, actions: read }
+concurrency: { group: windows-web-view, cancel-in-progress: true }
+env: { CARGO_INCREMENTAL: '0' }
+jobs:
+  windows:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-2025, platform: x64-mingw-ucrt, rust: x86_64-pc-windows-gnu }
+          - { os: windows-11-arm, platform: aarch64-mingw-ucrt, rust: aarch64-pc-windows-gnullvm }
+    defaults:
+      run: { shell: bash }
+    steps:
+      - uses: actions/checkout@v6
+        with: { persist-credentials: false }
+      - uses: ruby/setup-ruby@v1
+        with: { ruby-version: '4.0', rubygems: latest }
+      - run: gem install json 'rexml:~>3.4' minitest fiddle --no-document
+      - uses: actions/download-artifact@v5
+        with: { name: 'native-${{ matrix.platform }}', path: before, run-id: 53280348510, github-token: '${{ github.token }}' }
+      - run: rustup default stable-${{ matrix.rust }}
+      - run: |
+          if [ "${{ matrix.platform }}" = x64-mingw-ucrt ]; then
+            export BINDGEN_EXTRA_CLANG_ARGS="--target=x86_64-w64-mingw32 -I$(cygpath -m "$RI_DEVKIT")/ucrt64/include"
+          fi
+          ruby script/native.rb compile
+      - name: Tests
+        timeout-minutes: 15
+        run: |
+          powershell -Command "Get-Process WWAHost, CloudExperienceHost*, UserOOBEBroker, SystemSettings -ErrorAction SilentlyContinue | Stop-Process -Force; exit 0"
+          export GPUI_GUI_TESTS=1 GPUI_GUI_TRACE=1 RUST_BACKTRACE=1; failed=0
+          for build in before native; do for test in gui input gui input input; do
+            export GPUI_NATIVE="$(cygpath -m "$PWD/$build/${{ matrix.platform }}/4.0/gpui_native.so")"
+            if timeout 90 ruby -Ilib test/web_view_$test.rb > out.txt 2>&1; then echo "RESULT $build $test ok: $(tail -1 out.txt)"; else
+              echo "RESULT $build $test FAILED"; grep -v "^request:" out.txt | tail -12; [ $build = native ] && failed=1; fi
+          done; done; exit $failed
