@@ -27,7 +27,8 @@ module WindowsInput
 
   # Whether the window gets the keys. Windows can refuse to bring one forward.
   def front?(title)
-    User.GetForegroundWindow == User.FindWindowW(nil, "#{title}\0".encode("UTF-16LE"))
+    window = User.FindWindowW(nil, "#{title}\0".encode("UTF-16LE"))
+    !window.null? && User.GetForegroundWindow == window
   end
 
   # The place of the page content on the screen.

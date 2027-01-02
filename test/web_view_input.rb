@@ -38,8 +38,13 @@ advance = lambda do
   GPUI.tasks.after(WINDOWS ? pause * 2 : pause) { advance.call } if steps.any?
 end
 origin = nil
-click = nil
-tool = ->(*words) { WINDOWS ? WindowsInput.call(*words) : system("xdotool", *words.map(&:to_s), exception: true) }
+tool = lambda do |*words|
+  next system("xdotool", *words.map(&:to_s), exception: true) unless WINDOWS
+  # Windows opens its own windows at any time, and they would get the input instead.
+  raise "another window took the input" unless %w[Input Info].any? { |title| WindowsInput.front?(title) }
+
+  WindowsInput.call(*words)
+end
 tries = 0
 locate = lambda do
   if WINDOWS
@@ -48,7 +53,8 @@ locate = lambda do
     raise "another window keeps the keyboard" if (tries += 1) > 20
 
     # A click on the title bar brings the window forward once this step has returned.
-    click.call(100, -45)
+    WindowsInput.call("mousemove", origin[0] + 100, origin[1] - 45)
+    WindowsInput.call("click", 1)
     next steps.unshift([0.5, -> { locate.call }])
   end
 
