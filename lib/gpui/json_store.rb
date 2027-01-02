@@ -113,12 +113,12 @@ module GPUI
 
     def revision(stat, bytes)
       require "digest/sha2"
-      [stat.dev, stat.ino, Digest::SHA256.digest(bytes)]
+      [*RegularFile.identity(stat), Digest::SHA256.digest(bytes)]
     end
 
     def verify_path(stat)
       current = File.lstat(path)
-      unless current.file? && current.dev == stat.dev && current.ino == stat.ino
+      unless current.file? && RegularFile.identity(current) == RegularFile.identity(stat)
         raise Conflict, "file replaced or not a regular file"
       end
     end
