@@ -93,6 +93,15 @@ class WebViewTest < Minitest::Test
     session&.close
   end
 
+  def test_commands_do_not_bring_back_a_closed_page
+    web = GPUI::WebView.new("https://example.com/")
+    session = GPUI::Session.new(on_open: -> { web.close; web.stop; web.back }) { |ui| ui.text("Closed") }
+    session.start
+    assert_equal %w[web_action] * 3, session.drain_effects.map { |wire| JSON.parse(wire)["kind"] }
+  ensure
+    session&.close
+  end
+
   # allium:GPUI/WebStatus
   def test_progress_redraws_only_where_it_is_read
     { "title" => false, "progress" => true }.each do |field, redraw|

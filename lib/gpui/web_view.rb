@@ -126,7 +126,9 @@ module GPUI
     # Free the page. Showing the web view again starts from its last requested source.
     def close
       desk.send(:enqueue, :web_action, page: @id, action: :close)
-      @sent = nil
+      # Nothing is pending, so later commands leave the page closed.
+      @sent = @source.value[:revision]
+      nil
     end
 
     def evaluate(script, &done)
