@@ -31,7 +31,8 @@ module GPUI
     # domain name, because Ruby programs can share the same storage. Without one they stay in memory.
     # on_navigate decides each address the page or the user opens in the main frame. On Linux a
     # link or form in an inner frame asks too, and an address that a script or redirect opens
-    # is asked after its request was sent, but before it is shown.
+    # is asked after its request was sent, but before it is shown. about:blank is not
+    # asked there when a script opens it.
     # on_message receives window.webkit.messageHandlers.gpui.postMessage(value) from the main
     # frame of any page shown, so do not trust it.
     # Values that JSON cannot hold in 64 levels and 1 MiB are ignored.

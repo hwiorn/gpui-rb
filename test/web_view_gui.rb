@@ -17,6 +17,8 @@ if ARGV.first
   require ARGV.fetch(0)
   base = ARGV.fetch(1)
   seen = {}
+  frames = true
+  saved = "gpui-web-view-#{Process.pid}.bin"
   shown = GPUI.state(true)
   steps = []
   asked = []
@@ -27,6 +29,7 @@ if ARGV.first
   web = nil
   web = GPUI::WebView.new(profile: ARGV.fetch(2), on_load: -> { seen["still_loading"] ||= web.loading?; advance.call },
                           on_navigate: ->(url) { asked << url
+                            next frames if url.end_with?("/shared")
                             next true unless url.end_with?("/refused")
 
                             GPUI.tasks.after(0.2) { advance.call }
@@ -49,6 +52,26 @@ if ARGV.first
     -> { web.evaluate("location.pathname", &keep.("path")) },
     -> { web.back },
     -> { web.delete_cookie(sid) { |error| keep.("deleted").call(true, error) } },
+    # What an inner frame may open says nothing about the page itself.
+    lambda {
+      web.evaluate("const f = document.createElement('iframe'); f.srcdoc = '<a href=/shared>x</a>'; " \
+                   "f.onload = () => { f.onload = null; f.contentDocument.links[0].click() }; document.body.append(f); 1")
+      GPUI.tasks.after(0.8) { advance.call }
+    },
+    lambda {
+      frames = false
+      web.evaluate("location.href = '/shared'; 1")
+      GPUI.tasks.after(0.8) { advance.call }
+    },
+    -> { web.evaluate("location.pathname", &keep.("after_frame")) },
+    lambda {
+      web.evaluate("location.href = '/file/#{saved}'; 1")
+      GPUI.tasks.after(0.8) { advance.call }
+    },
+    lambda {
+      seen["files"] = ["", "Downloads"].count { |dir| File.exist?(File.join(Dir.home, dir, saved)) }
+      web.evaluate("location.pathname", &keep.("after_file"))
+    },
     -> { web.load("#{base}/first"); web.load(base.sub("http", "HTTP")) },
     -> { web.evaluate("document.body.textContent", &keep.("second")) },
     -> { web.load_html("<title>Own</title><p>한글</p>") },
@@ -78,7 +101,8 @@ answer = lambda do |client|
   while (line = client.gets) && line != "\r\n"
     sent = line.split(":", 2).last.strip if line.downcase.start_with?("cookie:")
   end
-  client.write("HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nSet-Cookie: srv=1; HttpOnly; Path=/; Max-Age=600\r\n" \
+  kind = path.to_s.include?("/file/") ? "application/octet-stream\r\nContent-Disposition: attachment" : "text/html"
+  client.write("HTTP/1.1 200 OK\r\nContent-Type: #{kind}\r\nSet-Cookie: srv=1; HttpOnly; Path=/; Max-Age=600\r\n" \
                "Content-Length: #{sent.bytesize}\r\nConnection: close\r\n\r\n#{sent}")
 rescue SystemCallError
   # A newer load drops the connection of the one before it.
@@ -99,10 +123,10 @@ end
 pipe.close
 abort "the window failed" unless $?.success?
 expected = { "set" => nil, "first" => "sid=s", "size" => [480, 240], "script_cookies" => "", "jar" => { "sid" => true, "srv" => true },
-             "message" => { "a" => [1, nil] }, "path" => "/next", "deleted" => true, "second" => "srv=1", "html" => "한글",
+             "message" => { "a" => [1, nil] }, "path" => "/next", "deleted" => true, "after_frame" => "/", "after_file" => "/", "files" => 0, "second" => "srv=1", "html" => "한글",
              "cleared" => true, "empty" => 0,
              "still_loading" => false, "closed" => [nil, false], "deep_message" => 1, "deep_result" => "error: the result is not a JSON value" }
 expected.each { |name, value| abort "#{name}: #{result[name].inspect} instead of #{value.inspect}" unless result[name] == value }
 abort "script error: #{result["script_error"]}" unless result["script_error"].to_s.include?("missing")
-abort "asked: #{result["asked"]}" unless result["asked"] == ["#{base}/refused", "#{base}/next", "#{base}/"]
+abort "asked: #{result["asked"]}" unless result["asked"].grep_v(%r{/shared|/file/}) == ["#{base}/refused", "#{base}/next", "#{base}/"]
 puts "Web view: cookies, scripts, messages, navigation and storage verified"

@@ -110,7 +110,7 @@ struct Page {
     zoom: Cell<f64>,
     shown: Cell<u64>,
     expected: RefCell<Vec<String>>,
-    /// Addresses already allowed for the load in progress.
+    /// Addresses allowed when their navigation began, until their response arrives.
     allowed: RefCell<Vec<String>>,
     /// The address of a link that asked for a new window.
     redirected: RefCell<Option<String>>,
@@ -172,11 +172,13 @@ fn boot() -> Result<Engine, String> {
 }
 
 /// WebKit suspends script threads with SIGUSR1, which Ruby programs can trap. Give it a
-/// signal that nothing uses, but only in this process.
+/// signal that nothing uses, but only in this process. WebKit reads its name from the
+/// environment alone, and prints a harmless line about the option it does not know.
 ///
 /// # Safety
-/// On the GTK thread, before anything else in WebKit ran. The caller of boot waits for this
-/// thread, and Ruby's other threads wait for the caller, so none reads the environment.
+/// On the GTK thread, before anything else in WebKit ran. Ruby's threads wait for the caller of
+/// boot, which waits for this one. Threads of GPUI exist and could call getenv meanwhile; this
+/// is the risk that any assignment to Ruby's ENV takes too, once for each process.
 unsafe fn start_scripts(api: &Api) {
     const SIGNAL: &str = "JSC_SIGNAL_FOR_GC";
     let given = std::env::var_os(SIGNAL).is_some();
@@ -304,6 +306,7 @@ unsafe fn context(profile: Option<String>) -> Ptr {
             let data = (gtk.webkit_website_data_manager_new_ephemeral)();
             let context = (gtk.webkit_web_context_new_with_website_data_manager)(data);
             (gtk.g_object_unref)(data);
+            refuse_downloads(context);
             return context;
         };
         if let Some(context) = PROFILES.with_borrow(|known| known.get(&profile).copied()) {
@@ -337,6 +340,7 @@ unsafe fn context(profile: Option<String>) -> Ptr {
         );
         let context = (gtk.webkit_web_context_new_with_website_data_manager)(data);
         (gtk.g_object_unref)(data);
+        refuse_downloads(context);
         let jar =
             CString::new([data_dir.as_bytes(), b"/cookies.sqlite"].concat()).unwrap_or_default();
         const SQLITE: c_int = 1;
@@ -620,7 +624,9 @@ pub fn load(key: Key, source: &Source) {
         }
         page.shown.set(revision);
         let expected = url.as_deref().or(base.as_deref()).unwrap_or("about:blank");
-        page.expected.borrow_mut().push(plain(expected));
+        if page.policy {
+            page.expected.borrow_mut().push(plain(expected));
+        }
         // SAFETY: Both functions copy their strings.
         unsafe {
             match &url {
@@ -671,17 +677,12 @@ unsafe extern "C" fn changed(_: Ptr, _: Ptr, data: Ptr) {
 
 unsafe extern "C" fn load_changed(_: Ptr, event: c_int, data: Ptr) {
     const STARTED: c_int = 0;
-    const COMMITTED: c_int = 2;
     const FINISHED: c_int = 3;
     let page = unsafe { shared(data) };
     match event {
         STARTED => {
             page.failed.set(false);
             page.error.take();
-            page.report();
-        }
-        COMMITTED => {
-            page.allowed.borrow_mut().clear();
             page.report();
         }
         FINISHED if !page.failed.get() => {
@@ -727,6 +728,12 @@ unsafe extern "C" fn terminated(_: Ptr, _: c_int, data: Ptr) {
     page.report();
 }
 
+fn take(addresses: &mut Vec<String>, url: &str) -> bool {
+    let before = addresses.len();
+    addresses.retain(|address| address != url);
+    addresses.len() < before
+}
+
 unsafe extern "C" fn decide(_: Ptr, decision: Ptr, kind: c_int, data: Ptr) -> c_int {
     const NAVIGATION: c_int = 0;
     const NEW_WINDOW: c_int = 1;
@@ -742,10 +749,15 @@ unsafe extern "C" fn decide(_: Ptr, decision: Ptr, kind: c_int, data: Ptr) -> c_
                 .webkit_response_policy_decision_get_request)(
                 decision
             )));
-            // WebKit itself drops what it cannot show.
-            let shown = (gtk.webkit_response_policy_decision_is_mime_type_supported)(decision) != 0;
-            if !main || !shown || !page.policy || page.allowed.borrow().contains(&url) {
-                return 0;
+            if (gtk.webkit_response_policy_decision_is_mime_type_supported)(decision) == 0 {
+                // WebKitGTK would download it.
+                (gtk.webkit_policy_decision_ignore)(decision);
+                return 1;
+            }
+            let known = take(&mut page.allowed.borrow_mut(), &url);
+            if !main || !page.policy || known {
+                (gtk.webkit_policy_decision_use)(decision);
+                return 1;
             }
             page.ask(url, decision);
             return 1;
@@ -769,6 +781,9 @@ unsafe extern "C" fn decide(_: Ptr, decision: Ptr, kind: c_int, data: Ptr) -> c_
             (gtk.webkit_policy_decision_ignore)(decision);
             return 1;
         }
+        // An answer counts for one navigation. What is left of an earlier one to this address,
+        // which may have been that of an inner frame, ends here.
+        take(&mut page.allowed.borrow_mut(), &url);
         let redirected = page
             .redirected
             .borrow_mut()
@@ -893,6 +908,30 @@ pub fn answer_files(request: Handle, paths: Option<Vec<PathBuf>>) {
             (gtk().g_object_unref)(request);
         }
     });
+}
+
+unsafe extern "C" fn download(_: Ptr, download: Ptr, _: Ptr) {
+    // WebKitGTK saves a file without asking anyone.
+    // SAFETY: WebKit passes a live download.
+    unsafe { (gtk().webkit_download_cancel)(download) };
+}
+
+unsafe extern "C" fn no_data(_: Ptr, _: Ptr) {}
+
+/// # Safety
+/// context must be a new WebKitWebContext.
+unsafe fn refuse_downloads(context: Ptr) {
+    // SAFETY: download has the signature of this signal and uses no data.
+    unsafe {
+        (gtk().g_signal_connect_data)(
+            context,
+            c"download-started".as_ptr(),
+            download as *const c_void,
+            std::ptr::null_mut(),
+            no_data,
+            0,
+        )
+    };
 }
 
 unsafe extern "C" fn permission(_: Ptr, request: Ptr, _: Ptr) -> c_int {
@@ -1488,8 +1527,9 @@ pub fn copy(key: Key, cut: bool) {
     unsafe extern "C" fn copied(_: Ptr, text: Text, data: Ptr) {
         // SAFETY: data is the reference from share, released after this only use.
         unsafe {
-            if !text.is_null() {
-                shared(data).send(Event::Copied(string(text)));
+            let text = string(text);
+            if !text.is_empty() {
+                shared(data).send(Event::Copied(text));
             }
             release(data);
         }
@@ -1509,6 +1549,13 @@ pub fn copy(key: Key, cut: bool) {
     }
     with(key, move |page| {
         let command = if cut { c"Cut" } else { c"Copy" };
+        // Nothing selected copies nothing, and then old text must not replace what another
+        // application copied. GTK only clears what it owns, so own it first.
+        // SAFETY: GTK copies the text.
+        unsafe {
+            (gtk().gtk_clipboard_set_text)(clipboard(), c"".as_ptr(), 0);
+            (gtk().gtk_clipboard_clear)(clipboard());
+        }
         // SAFETY: The view is live.
         unsafe { (gtk().webkit_web_view_execute_editing_command)(page.view, command.as_ptr()) };
         // The page process answers the command a moment later. A script waits behind it.

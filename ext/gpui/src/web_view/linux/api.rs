@@ -58,6 +58,7 @@ api! {
     fn gtk_widget_send_focus_change(Ptr, Ptr) -> c_int;
     fn gtk_clipboard_get(usize) -> Ptr;
     fn gtk_clipboard_set_text(Ptr, Text, c_int);
+    fn gtk_clipboard_clear(Ptr);
     fn gtk_clipboard_request_text(Ptr, unsafe extern "C" fn(Ptr, Text, Ptr), Ptr);
     fn gdk_atom_intern(Text, c_int) -> usize;
     fn gdk_display_get_default() -> Ptr;
@@ -162,6 +163,7 @@ api! {
     fn webkit_file_chooser_request_get_select_multiple(Ptr) -> c_int;
     fn webkit_file_chooser_request_select_files(Ptr, *const Text);
     fn webkit_file_chooser_request_cancel(Ptr);
+    fn webkit_download_cancel(Ptr);
     fn webkit_permission_request_deny(Ptr);
     fn webkit_option_menu_get_n_items(Ptr) -> c_uint;
     fn webkit_option_menu_get_item(Ptr, c_uint) -> Ptr;
