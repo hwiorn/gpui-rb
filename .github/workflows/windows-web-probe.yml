@@ -36,9 +36,9 @@ jobs:
           Get-Process | Where-Object { $_.MainWindowTitle } | Format-Table Id, ProcessName, MainWindowTitle
           Get-Process WWAHost, CloudExperienceHost*, UserOOBEBroker, SystemSettings -ErrorAction SilentlyContinue | Stop-Process -Force -PassThru
           exit 0
-      - name: Focus
-        timeout-minutes: 2
-        run: bash .github/probe/run.sh focus 75 .github/probe/focus.rb
+      - name: Repeat the input test
+        timeout-minutes: 5
+        run: bash .github/probe/run.sh repeat 240 .github/probe/repeat.rb
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: 'out-${{ matrix.platform }}', path: out, if-no-files-found: ignore }

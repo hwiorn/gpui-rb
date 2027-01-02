@@ -11,13 +11,14 @@ use webview2_com::{
 };
 use windows::{
     Win32::{
-        Foundation::HMODULE,
+        Foundation::{CloseHandle, ERROR_INVALID_PARAMETER, HMODULE},
         System::{
             LibraryLoader::{GetProcAddress, LoadLibraryW},
             Registry::{
                 HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, RRF_RT_REG_SZ, RRF_SUBKEY_WOW6432KEY,
                 RegGetValueW,
             },
+            Threading::{OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION},
         },
     },
     core::{HRESULT, HSTRING, Interface, PCWSTR, s, w},
@@ -115,6 +116,40 @@ pub fn create(
     }
     .ok()
     .map_err(|error| reason(&error))
+}
+
+/// The browser can end before it removes a private profile. What stays holds no cookies, but
+/// it would pile up, so remove what programs that are gone left behind.
+pub fn sweep(data: &std::path::Path) {
+    // Nothing to do before the first run, and a directory in use can wait for the next one.
+    let Ok(entries) = std::fs::read_dir(data.join("EBWebView")) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let owner = entry
+            .file_name()
+            .to_str()
+            .and_then(|name| name.strip_prefix("WV2Profile_private-"))
+            .and_then(|name| name.split_once('-'))
+            .and_then(|(process, _)| process.parse().ok());
+        if owner.is_some_and(|process| !running(process)) {
+            let _ = std::fs::remove_dir_all(entry.path());
+        }
+    }
+}
+
+fn running(process: u32) -> bool {
+    // SAFETY: The handle is closed once. Only a process that does not exist is an invalid
+    // parameter; one that refuses to be opened is running.
+    unsafe {
+        match OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, process) {
+            Ok(handle) => {
+                let _ = CloseHandle(handle);
+                true
+            }
+            Err(error) => error.code() != ERROR_INVALID_PARAMETER.to_hresult(),
+        }
+    }
 }
 
 pub fn reason(error: &windows::core::Error) -> String {

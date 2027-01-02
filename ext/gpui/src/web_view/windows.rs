@@ -177,8 +177,7 @@ fn open(key: Key, config: &Config, window: &Window, cx: &mut App) -> Result<Rc<C
     let app = cx.to_async();
     let pages = cx.global_mut::<Pages>();
     pages.last += 1;
-    // A private profile leaves an empty directory behind when the process is killed. The
-    // names repeat, so those do not pile up.
+    // Applications share the browser, and with it every profile of the same name.
     let profile = config
         .profile
         .clone()
@@ -518,6 +517,13 @@ impl Core {
             .ok_or("web views need the LOCALAPPDATA directory")?
             .join("gpui-rb")
             .join("web");
+        if self.private {
+            let data = data.clone();
+            self.app
+                .background_executor()
+                .spawn(async move { runtime::sweep(&data) })
+                .detach();
+        }
         let weak = Rc::downgrade(self);
         runtime::create(&data, move |environment| {
             let Some(core) = weak.upgrade().filter(|core| !core.closed.get()) else {
