@@ -61,7 +61,7 @@ steps = [
   [0.4, -> { click.call(60, 105) }],
   [0.4, -> { tool.call("key", "Down", "Return") }],
   [0.4, -> { read.call("menu_key", "s.value"); click.call(60, 105) }],
-  [0.4, -> { click.call(60, WINDOWS ? 172 : 190) }],
+  [0.4, -> { click.call(60, 190) }],
   [0.4, -> { read.call("menu_pointer", "s.value"); web.evaluate("log = []; 1") }],
   [0.4, -> { move.call(200, 105); tool.call("click", "--repeat", 2, "--delay", 60, 1) }],
   [0.4, -> { read.call("clicks", "log.join(' ')"); click.call(20, 148) }],

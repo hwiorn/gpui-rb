@@ -74,6 +74,11 @@ if ARGV.first
     },
     -> { web.load("#{base}/first"); web.load(base.sub("http", "HTTP")) },
     -> { web.evaluate("document.body.textContent", &keep.("second")) },
+    # The reason stays, and nobody asks on_navigate again for an address that failed.
+    lambda {
+      web.load(ARGV.fetch(3))
+      GPUI.tasks.after(2.5) { seen["failed"] = [web.error.to_s.empty?, web.loading?]; advance.call }
+    },
     -> { web.load_html("<title>Own</title><p>한글</p>") },
     -> { web.evaluate("document.body.textContent", &keep.("html")) },
     -> { web.clear_data { |error| keep.("cleared").call(true, error) } },
@@ -113,7 +118,8 @@ end
 # WebKit can hold a connection open before it sends anything, so never wait for one alone.
 Thread.new { loop { Thread.new(server.accept, &answer) } }
 base = "http://127.0.0.1:#{server.addr[1]}"
-pipe = IO.popen([RbConfig.ruby, "-Ilib", __FILE__, library, base, "org.gpui-rb.test.web"])
+closed = TCPServer.open("127.0.0.1", 0) { |unused| unused.addr[1] }
+pipe = IO.popen([RbConfig.ruby, "-Ilib", __FILE__, library, base, "org.gpui-rb.test.web", "http://127.0.0.1:#{closed}/"])
 begin
   result = JSON.parse(Timeout.timeout(20) { pipe.read })
 rescue Timeout::Error
@@ -124,7 +130,7 @@ pipe.close
 abort "the window failed" unless $?.success?
 expected = { "set" => nil, "first" => "sid=s", "size" => [480, 240], "script_cookies" => "", "jar" => { "sid" => true, "srv" => true },
              "message" => { "a" => [1, nil] }, "path" => "/next", "deleted" => true, "after_frame" => "/", "after_file" => "/", "files" => 0, "second" => "srv=1", "html" => "한글",
-             "cleared" => true, "empty" => 0,
+             "failed" => [false, false], "cleared" => true, "empty" => 0,
              "still_loading" => false, "closed" => [nil, false], "deep_message" => 1, "deep_result" => "error: the result is not a JSON value" }
 expected.each { |name, value| abort "#{name}: #{result[name].inspect} instead of #{value.inspect}" unless result[name] == value }
 abort "script error: #{result["script_error"]}" unless result["script_error"].to_s.include?("missing")
