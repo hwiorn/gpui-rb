@@ -1,0 +1,23 @@
+name: Windows files
+'on':
+  push:
+    branches: [windows-gems]
+permissions: { contents: read }
+jobs:
+  files:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include: [{ os: windows-2025, ruby: '3.2' }, { os: windows-2025, ruby: '4.1' }, { os: windows-11-arm, ruby: '3.4' }]
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@v6
+        with: { persist-credentials: false }
+      - uses: ruby/setup-ruby@v1
+        with: { ruby-version: '${{ matrix.ruby }}' }
+      - run: gem install minitest --no-document
+      - run: ruby -Ilib test/json_store_test.rb && ruby -Ilib test/document_test.rb
+      - name: The new test fails with the reviewed code
+        run: git fetch -q --depth 1 origin bbe892f9 2>/dev/null; cp .github/old_store.rb lib/gpui/json_store.rb; ruby -Ilib test/json_store_test.rb && exit 1 || echo "RED confirmed"
