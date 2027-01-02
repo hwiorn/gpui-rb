@@ -104,7 +104,8 @@ module GPUI
     def one_writer
       return yield unless RegularFile::WINDOWS
 
-      guard = File.join(File.dirname(path), ".#{File.basename(path)}.gpui-lock")
+      # A long name still has to fit with the suffix. Names that share their start only meet a busy file.
+      guard = File.join(File.dirname(path), ".#{File.basename(path)[0, 100]}.gpui-lock")
       begin
         File.open(guard, File::RDWR | File::CREAT, 0o600) do |lock|
           raise Conflict, "file is busy" unless lock.flock(File::LOCK_EX | File::LOCK_NB)

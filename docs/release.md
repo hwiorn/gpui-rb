@@ -62,8 +62,8 @@ the build hosts are Ubuntu 24.04 (glibc 2.39) and macOS 15, so older systems
 may fail to load the extension.
 
 To finish an interrupted publication, run the workflow with `publish_tag` from
-that tag, not from `main`: each version knows its own set of platforms. For
-example `gh workflow run native.yml --ref v0.0.1.pre.3 -f publish_tag=v0.0.1.pre.3`.
+that tag, not from `main`: each version knows its own set of platforms. This
+works from v0.0.1.pre.2 on. For example `gh workflow run native.yml --ref v0.0.1.pre.3 -f publish_tag=v0.0.1.pre.3`.
 
 ## Candidate checks (not a release)
 
