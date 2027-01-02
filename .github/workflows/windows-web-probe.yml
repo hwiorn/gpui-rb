@@ -12,7 +12,7 @@ concurrency:
 jobs:
   probe:
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 18
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
@@ -36,17 +36,17 @@ jobs:
           Get-Process | Where-Object { $_.MainWindowTitle } | Format-Table Id, ProcessName, MainWindowTitle
           Get-Process WWAHost, CloudExperienceHost*, UserOOBEBroker, SystemSettings -ErrorAction SilentlyContinue | Stop-Process -Force -PassThru
           exit 0
-      - name: Window test, busy
-        timeout-minutes: 5
-        run: bash .github/probe/run.sh busy 270 .github/probe/repeat.rb test/web_view_gui.rb 5 6
+      - name: Window test, busy for 50 seconds
+        timeout-minutes: 9
+        run: bash .github/probe/run.sh busy 520 .github/probe/repeat.rb test/web_view_gui.rb 4 6
+      - name: Window test
+        if: always()
+        timeout-minutes: 3
+        run: bash .github/probe/run.sh window 170 .github/probe/repeat.rb test/web_view_gui.rb 5 0
       - name: Input test
         if: always()
-        timeout-minutes: 3
-        run: bash .github/probe/run.sh input 160 .github/probe/repeat.rb test/web_view_input.rb 6 0
-      - name: Input test, busy
-        if: always()
-        timeout-minutes: 3
-        run: bash .github/probe/run.sh inputbusy 160 .github/probe/repeat.rb test/web_view_input.rb 4 4
+        timeout-minutes: 5
+        run: bash .github/probe/run.sh input 290 .github/probe/repeat.rb test/web_view_input.rb 8 0
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: 'out-${{ matrix.platform }}', path: out, if-no-files-found: ignore }

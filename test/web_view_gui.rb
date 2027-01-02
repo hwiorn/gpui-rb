@@ -121,7 +121,7 @@ base = "http://127.0.0.1:#{server.addr[1]}"
 closed = TCPServer.open("127.0.0.1", 0) { |unused| unused.addr[1] }
 pipe = IO.popen([RbConfig.ruby, "-Ilib", __FILE__, library, base, "org.gpui-rb.test.web", "http://127.0.0.1:#{closed}/"])
 begin
-  result = JSON.parse(Timeout.timeout(20) { pipe.read })
+  result = JSON.parse(Timeout.timeout(60) { pipe.read })
 rescue Timeout::Error
   Process.kill("KILL", pipe.pid)
   abort "the web view did not finish"

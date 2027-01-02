@@ -34,7 +34,8 @@ steps = []
 advance = lambda do
   pause, step = steps.shift
   step&.call
-  GPUI.tasks.after(pause) { advance.call } if steps.any?
+  # Hosted Windows runners take longer to deliver input.
+  GPUI.tasks.after(WINDOWS ? pause * 2 : pause) { advance.call } if steps.any?
 end
 origin = nil
 click = nil
@@ -57,6 +58,14 @@ move = ->(x, y) { tool.call("mousemove", origin[0] + x, origin[1] + y) }
 click = ->(x, y) { move.call(x, y); tool.call("click", 1) }
 read = ->(name, script) { web.evaluate(script) { |value, error| results[name] = error || value } }
 web = GPUI::WebView.new(on_navigate: ->(url) { asked << url; false }, on_load: -> { GPUI.tasks.after(0.5) { advance.call } })
+tries_left = 20
+accept = lambda do
+  next click.call(210, 133) unless WINDOWS
+  # The system draws this dialog, a while after the page asked.
+  next tool.call("key", "Return") if WindowsInput.front?("Info")
+
+  steps.unshift([0.3, -> { accept.call }]) if (tries_left -= 1).positive?
+end
 # Each step is followed by a pause for the page to react.
 steps = [
   [0.4, -> { locate.call }],
@@ -82,7 +91,7 @@ steps = [
   [0.8, -> { read.call("selection", "String(getSelection()).trim()"); move.call(200, 200); tool.call("click", "--repeat", 3, 5) }],
   [0.4, -> { read.call("scrolled", "scrollY > 50") }],
   [0.8, -> { web.evaluate("scrollTo(0, 0); 1"); web.evaluate("confirm('Sure?')") { |value, _| answers["confirm"] = value } }],
-  [0.8, -> { WINDOWS ? tool.call("key", "Return") : click.call(210, 133) }],
+  [0.8, -> { accept.call }],
   [0, -> { system(*(ENV["GPUI_SHOT_TOOL"] || "import -window root").split, ENV["GPUI_SHOT"]) if ENV["GPUI_SHOT"]; GPUI.desktop.close }]
 ]
 GPUI.run(title: "Input", size: [420, 300], on_open: -> { web.load_html(PAGE, base_url: "http://localhost/") }) do |ui|
