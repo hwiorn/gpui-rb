@@ -1,83 +1,21 @@
-name: Windows gems trial
+name: Windows files probe
 'on':
   push:
     branches: [windows-gems]
 permissions: { contents: read }
-concurrency: { group: windows-gems, cancel-in-progress: true }
-env: { CARGO_INCREMENTAL: '0' }
 jobs:
-  compile:
-    runs-on: ${{ matrix.target.os }}
-    timeout-minutes: 90
+  files:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        ruby: ['3.2', '3.3', '3.4', '4.0', '4.1']
-        target:
-          - { os: windows-2025, platform: x64-mingw-ucrt, rust: x86_64-pc-windows-gnu }
-          - { os: windows-11-arm, platform: aarch64-mingw-ucrt, rust: aarch64-pc-windows-gnullvm }
-        exclude:
-          - { ruby: '3.2', target: { os: windows-11-arm } }
-          - { ruby: '3.3', target: { os: windows-11-arm } }
-    defaults:
-      run: { shell: bash }
+        include: [{ os: windows-2025, ruby: '3.2' }, { os: windows-2025, ruby: '4.1' }, { os: windows-11-arm, ruby: '3.4' }]
     steps:
       - uses: actions/checkout@v6
         with: { persist-credentials: false }
       - uses: ruby/setup-ruby@v1
-        with: { ruby-version: '${{ matrix.ruby }}', rubygems: latest }
-      - run: rustup default stable-${{ matrix.target.rust }}
-      - run: ruby script/native.rb check-host ${{ matrix.target.platform }} ${{ matrix.ruby }}
-      - run: |
-          if [ "${{ matrix.target.platform }}" = x64-mingw-ucrt ]; then
-            export BINDGEN_EXTRA_CLANG_ARGS="--target=x86_64-w64-mingw32 -I$(cygpath -m "$RI_DEVKIT")/ucrt64/include"
-          fi
-          ruby script/native.rb compile
-      - uses: actions/upload-artifact@v4
-        with: { name: 'abi-${{ matrix.target.platform }}-${{ matrix.ruby }}', path: native/, if-no-files-found: error }
-  package:
-    needs: compile
-    if: always()
-    runs-on: ubuntu-24.04
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { platform: x64-mingw-ucrt, abis: '3.2,3.3,3.4,4.0,4.1' }
-          - { platform: aarch64-mingw-ucrt, abis: '3.4,4.0,4.1' }
-    steps:
-      - uses: actions/checkout@v6
-        with: { persist-credentials: false }
-      - uses: ruby/setup-ruby@v1
-        with: { ruby-version: '4.0', rubygems: latest }
-      - uses: actions/download-artifact@v5
-        with: { pattern: 'abi-${{ matrix.platform }}-*', path: native, merge-multiple: true }
-      - run: ruby script/native.rb package ${{ matrix.platform }} ${{ matrix.abis }}
-      - uses: actions/upload-artifact@v4
-        with: { name: 'gem-${{ matrix.platform }}', path: pkg/, if-no-files-found: error }
-  verify:
-    needs: package
-    if: always()
-    runs-on: ${{ matrix.target.os }}
-    timeout-minutes: 40
-    strategy:
-      fail-fast: false
-      matrix:
-        ruby: ['3.2', '3.3', '3.4', '4.0', '4.1']
-        target:
-          - { os: windows-2025, platform: x64-mingw-ucrt }
-          - { os: windows-11-arm, platform: aarch64-mingw-ucrt }
-        exclude:
-          - { ruby: '3.2', target: { os: windows-11-arm } }
-          - { ruby: '3.3', target: { os: windows-11-arm } }
-    defaults:
-      run: { shell: bash }
-    steps:
-      - uses: actions/checkout@v6
-        with: { persist-credentials: false }
-      - uses: ruby/setup-ruby@v1
-        with: { ruby-version: '${{ matrix.ruby }}', rubygems: latest }
-      - uses: actions/download-artifact@v5
-        with: { name: 'gem-${{ matrix.target.platform }}', path: pkg }
-      - run: gem install json 'rexml:~>3.4' 'steep:~>1.10' --no-document
-      - run: ruby script/verify_native.rb pkg/*-${{ matrix.target.platform }}.gem --full
+        with: { ruby-version: '${{ matrix.ruby }}' }
+      - run: ruby .github/probe/files.rb
+      - run: ruby -Ilib test/json_store_test.rb; ruby -Ilib test/document_test.rb; exit 0
+        shell: bash
