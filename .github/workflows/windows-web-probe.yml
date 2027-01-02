@@ -28,7 +28,7 @@ jobs:
         with: { ruby-version: '4.0', rubygems: latest }
       - run: gem install json 'rexml:~>3.4' minitest fiddle --no-document
       - uses: actions/download-artifact@v4
-        with: { name: 'native-${{ matrix.platform }}', path: native, run-id: 53274220628, github-token: '${{ github.token }}' }
+        with: { name: 'native-${{ matrix.platform }}', path: native, run-id: 53278735085, github-token: '${{ github.token }}' }
       - name: Close the first-run page
         shell: pwsh
         run: |
@@ -36,25 +36,9 @@ jobs:
           Get-Process | Where-Object { $_.MainWindowTitle } | Format-Table Id, ProcessName, MainWindowTitle
           Get-Process WWAHost, CloudExperienceHost*, UserOOBEBroker, SystemSettings -ErrorAction SilentlyContinue | Stop-Process -Force -PassThru
           exit 0
-      - name: Retry
+      - name: Focus
         timeout-minutes: 2
-        run: bash .github/probe/run.sh retry 40 .github/probe/retry.rb
-      - name: Retry without automatic reload
-        if: always()
-        timeout-minutes: 2
-        run: WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--disable-auto-reload bash .github/probe/run.sh retry-off 40 .github/probe/retry.rb
-      - name: Window
-        if: always()
-        timeout-minutes: 2
-        run: GPUI_GUI_TESTS=1 GPUI_GUI_TRACE=1 bash .github/probe/run.sh window 40 test/web_view_gui.rb
-      - name: Input
-        if: always()
-        timeout-minutes: 2
-        run: GPUI_GUI_TESTS=1 GPUI_GUI_TRACE=1 bash .github/probe/run.sh input 40 test/web_view_input.rb
-      - name: Probe
-        if: always()
-        timeout-minutes: 2
-        run: bash .github/probe/run.sh probe 60 .github/probe/probe.rb
+        run: bash .github/probe/run.sh focus 75 .github/probe/focus.rb
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: 'out-${{ matrix.platform }}', path: out, if-no-files-found: ignore }
