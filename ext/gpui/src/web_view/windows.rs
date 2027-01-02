@@ -105,8 +105,6 @@ struct Core {
     jobs: RefCell<VecDeque<Job>>,
     working: Cell<bool>,
     place: Cell<Option<Place>>,
-    /// Whether the page has the keyboard.
-    focused: Cell<bool>,
     /// Addresses the application itself asked for, oldest first. They need no question.
     expected: RefCell<Vec<String>>,
     /// HTML of the application, which WebView2 loads from a data address.
@@ -195,7 +193,6 @@ fn open(key: Key, config: &Config, window: &Window, cx: &mut App) -> Result<Rc<C
         jobs: RefCell::default(),
         working: Cell::default(),
         place: Cell::default(),
-        focused: Cell::default(),
         expected: RefCell::default(),
         own_html: Cell::default(),
         served: RefCell::default(),
@@ -375,12 +372,10 @@ struct OnScreen {
 impl OnScreen {
     fn new(core: Rc<Core>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let gained = cx.on_focus(&core.focus, window, |screen, _, _| {
-            let weak = Rc::downgrade(&screen.core);
             screen.core.run(move |live| {
-                if let (Ok(live), Some(core)) = (live, weak.upgrade())
-                    && !core.focused.get()
+                if let Ok(live) = live
+                    && !live.has_keyboard()
                 {
-                    eprintln!("TRACE move focus");
                     // SAFETY: No conditions. A hidden page refuses, and stays without it.
                     let _ = unsafe {
                         live.controller
@@ -391,11 +386,9 @@ impl OnScreen {
         });
         let lost = cx.on_blur(&core.focus, window, |screen, _, _| {
             let weak = Rc::downgrade(&screen.core);
-            screen.core.run(move |_| {
-                if let Some(core) = weak.upgrade()
-                    && core.focused.get()
-                {
-                    core.return_keyboard();
+            screen.core.run(move |live| {
+                if let (Ok(live), Some(core)) = (live, weak.upgrade()) {
+                    core.give_up_keyboard(live);
                 }
             });
         });
@@ -867,22 +860,7 @@ impl Core {
                     let weak = weak();
                     move |_, _| {
                         if let Some(core) = alive(&weak) {
-                            eprintln!("TRACE got focus");
-                            core.focused.set(true);
                             core.take_focus();
-                        }
-                        Ok(())
-                    }
-                })),
-                &mut token,
-            )?;
-            controller.add_LostFocus(
-                &FocusChangedEventHandler::create(Box::new({
-                    let weak = weak();
-                    move |_, _| {
-                        if let Some(core) = alive(&weak) {
-                            eprintln!("TRACE lost focus");
-                            core.focused.set(false);
                         }
                         Ok(())
                     }
@@ -1168,23 +1146,10 @@ impl Core {
             .detach();
     }
 
-    /// A page that goes away would take the keyboard of the window with it. The events of the
-    /// browser can arrive in another order than the focus moved, so ask the system.
+    /// A page that goes away would take the keyboard of the window with it.
     fn give_up_keyboard(&self, live: &Live) {
-        // SAFETY: Both calls only read, and accept windows that are gone.
-        let (focus, inside) = unsafe {
-            let focus = GetFocus();
-            (focus, IsChild(live.frame, focus).as_bool())
-        };
-        eprintln!(
-            "TRACE give up flag={} inside={inside} focus={focus:?} frame={:?} parent={:?}",
-            self.focused.get(),
-            live.frame,
-            self.parent
-        );
-        if self.focused.take() || inside {
+        if live.has_keyboard() {
             self.return_keyboard();
-            eprintln!("TRACE after {:?}", unsafe { GetFocus() });
         }
     }
 
@@ -1249,6 +1214,13 @@ impl Core {
 }
 
 impl Live {
+    /// The focus events of the browser can arrive in another order than the focus moved, so
+    /// ask the system.
+    fn has_keyboard(&self) -> bool {
+        // SAFETY: Both calls only read, and accept windows that are gone.
+        unsafe { IsChild(self.frame, GetFocus()).as_bool() }
+    }
+
     fn close(&self, private: bool) {
         // SAFETY: Nothing uses the page after this. Each call fails only when the browser or
         // the window went first, and then there is nothing left to close.
