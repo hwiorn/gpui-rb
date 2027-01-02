@@ -5,7 +5,8 @@ require "open3"
 require "timeout"
 require "uri"
 
-root = URI::File.build(path: URI::DEFAULT_PARSER.escape(Dir.pwd)).to_s
+# A Windows path starts with its drive.
+root = URI::File.build(path: URI::DEFAULT_PARSER.escape(Dir.pwd.sub(/\A(?=[A-Z]:)/i, "/"))).to_s
 stdin, stdout, process = Open3.popen2("steep", "langserver", "-j", "1")
 writer = LanguageServer::Protocol::Transport::Io::Writer.new(stdin)
 reader = LanguageServer::Protocol::Transport::Io::Reader.new(stdout)
