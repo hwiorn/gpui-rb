@@ -912,6 +912,7 @@ impl Core {
         // SAFETY: Both calls only write to their argument.
         let (url, mut id) = unsafe { (text(|out| args.Uri(out)), 0) };
         let _ = unsafe { args.NavigationId(&mut id) };
+        eprintln!("TRACE starting {id} {url}");
         if !known(&url) {
             return false;
         }
@@ -953,6 +954,7 @@ impl Core {
                 .HttpStatusCode(&mut answer)?;
             flag(|out| args.IsSuccess(out))
         };
+        eprintln!("TRACE completed {id} of {} ok={success} problem={} http={answer}", self.navigation.get(), problem.0);
         if id != self.navigation.get() {
             return Ok(());
         }

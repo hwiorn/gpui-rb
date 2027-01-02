@@ -44,6 +44,22 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: 'native-${{ matrix.platform }}', path: native, if-no-files-found: ignore }
+      - name: Close the first-run page
+        if: always()
+        shell: pwsh
+        run: |
+          reg add HKLM\SOFTWARE\Policies\Microsoft\Windows\OOBE /v DisablePrivacyExperience /t REG_DWORD /d 1 /f
+          Get-Process | Where-Object { $_.MainWindowTitle } | Format-Table Id, ProcessName, MainWindowTitle
+          Get-Process WWAHost, CloudExperienceHost*, UserOOBEBroker, SystemSettings -ErrorAction SilentlyContinue | Stop-Process -Force -PassThru
+          exit 0
+      - name: Retry probe
+        if: always()
+        run: |
+          export GPUI_NATIVE="$(cygpath -m "$PWD/native/${{ matrix.platform }}/4.0/gpui_native.so")"
+          powershell -ExecutionPolicy Bypass -File .github/probe/shots.ps1 shots/retry 25 &
+          timeout 60 ruby -Ilib .github/probe/retry.rb; wait
+          echo "== without automatic reload"
+          WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--disable-auto-reload timeout 60 ruby -Ilib .github/probe/retry.rb
       - name: Window test
         if: always()
         run: |
