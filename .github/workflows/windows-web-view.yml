@@ -23,8 +23,6 @@ jobs:
       - uses: ruby/setup-ruby@v1
         with: { ruby-version: '4.0', rubygems: latest }
       - run: gem install json 'rexml:~>3.4' minitest fiddle --no-document
-      - uses: actions/download-artifact@v5
-        with: { name: 'native-${{ matrix.platform }}', path: before, run-id: 53280348510, github-token: '${{ github.token }}' }
       - run: rustup default stable-${{ matrix.rust }}
       - run: |
           if [ "${{ matrix.platform }}" = x64-mingw-ucrt ]; then
@@ -36,8 +34,10 @@ jobs:
         run: |
           powershell -Command "Get-Process WWAHost, CloudExperienceHost*, UserOOBEBroker, SystemSettings -ErrorAction SilentlyContinue | Stop-Process -Force; exit 0"
           export GPUI_GUI_TESTS=1 GPUI_GUI_TRACE=1 RUST_BACKTRACE=1; failed=0
-          for build in before native; do for test in gui input gui input input; do
-            export GPUI_NATIVE="$(cygpath -m "$PWD/$build/${{ matrix.platform }}/4.0/gpui_native.so")"
-            if timeout 90 ruby -Ilib test/web_view_$test.rb > out.txt 2>&1; then echo "RESULT $build $test ok: $(tail -1 out.txt)"; else
-              echo "RESULT $build $test FAILED"; grep -v "^request:" out.txt | tail -12; [ $build = native ] && failed=1; fi
-          done; done; exit $failed
+          export GPUI_NATIVE="$(cygpath -m "$PWD/native/${{ matrix.platform }}/4.0/gpui_native.so")"
+          for test in input gui input input input gui input input input input; do
+            powershell -Command "Get-Process wsl, wslhost, WindowsTerminal -ErrorAction SilentlyContinue | Stop-Process -Force; exit 0"
+            if timeout 90 ruby -Ilib test/web_view_$test.rb > out.txt 2>&1; then echo "RESULT $test ok: $(tail -1 out.txt)"; else
+              echo "RESULT $test FAILED"; grep -vE "^request:|steps left|TRACE" out.txt | tail -12; failed=1; fi
+            [ $test = input ] && grep TRACE out.txt | tail -16
+          done; exit $failed

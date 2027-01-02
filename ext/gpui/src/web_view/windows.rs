@@ -28,10 +28,10 @@ use windows::{
     Win32::{
         Foundation::{HWND, RECT},
         UI::{
-            Input::KeyboardAndMouse::SetFocus,
+            Input::KeyboardAndMouse::{GetFocus, SetFocus},
             Shell::SHCreateMemStream,
             WindowsAndMessaging::{
-                CreateWindowExW, DestroyWindow, SW_HIDE, SWP_NOACTIVATE, SWP_NOZORDER,
+                CreateWindowExW, DestroyWindow, IsChild, SW_HIDE, SWP_NOACTIVATE, SWP_NOZORDER,
                 SWP_SHOWWINDOW, SetWindowPos, ShowWindow, WS_CHILD, WS_CLIPCHILDREN,
                 WS_CLIPSIBLINGS, WS_EX_NOPARENTNOTIFY,
             },
@@ -380,6 +380,7 @@ impl OnScreen {
                 if let (Ok(live), Some(core)) = (live, weak.upgrade())
                     && !core.focused.get()
                 {
+                    eprintln!("TRACE move focus");
                     // SAFETY: No conditions. A hidden page refuses, and stays without it.
                     let _ = unsafe {
                         live.controller
@@ -508,8 +509,8 @@ impl Core {
     fn close(&self) {
         self.closed.set(true);
         self.jobs.take();
-        self.give_up_keyboard();
         if let State::Open(live) = self.state.replace(State::Failed("the page closed".into())) {
+            self.give_up_keyboard(&live);
             live.close(self.private);
         }
     }
@@ -518,8 +519,8 @@ impl Core {
     fn fail(self: &Rc<Self>, error: String) {
         self.loading.set(false);
         self.error.replace(Some(error.clone()));
-        self.give_up_keyboard();
         if let State::Open(live) = self.state.replace(State::Failed(error)) {
+            self.give_up_keyboard(&live);
             live.close(self.private);
         }
         self.report();
@@ -866,6 +867,7 @@ impl Core {
                     let weak = weak();
                     move |_, _| {
                         if let Some(core) = alive(&weak) {
+                            eprintln!("TRACE got focus");
                             core.focused.set(true);
                             core.take_focus();
                         }
@@ -879,6 +881,7 @@ impl Core {
                     let weak = weak();
                     move |_, _| {
                         if let Some(core) = alive(&weak) {
+                            eprintln!("TRACE lost focus");
                             core.focused.set(false);
                         }
                         Ok(())
@@ -915,7 +918,7 @@ impl Core {
                 return;
             };
             if !core.place.get().is_some_and(|place| place.seen()) {
-                core.give_up_keyboard();
+                core.give_up_keyboard(live);
             }
             if let Err(error) = Place::apply(core.place.get(), live) {
                 eprintln!("GPUI web view placement failed: {}", reason(&error));
@@ -1165,10 +1168,23 @@ impl Core {
             .detach();
     }
 
-    /// A page that goes away would take the keyboard of the window with it.
-    fn give_up_keyboard(&self) {
-        if self.focused.take() {
+    /// A page that goes away would take the keyboard of the window with it. The events of the
+    /// browser can arrive in another order than the focus moved, so ask the system.
+    fn give_up_keyboard(&self, live: &Live) {
+        // SAFETY: Both calls only read, and accept windows that are gone.
+        let (focus, inside) = unsafe {
+            let focus = GetFocus();
+            (focus, IsChild(live.frame, focus).as_bool())
+        };
+        eprintln!(
+            "TRACE give up flag={} inside={inside} focus={focus:?} frame={:?} parent={:?}",
+            self.focused.get(),
+            live.frame,
+            self.parent
+        );
+        if self.focused.take() || inside {
             self.return_keyboard();
+            eprintln!("TRACE after {:?}", unsafe { GetFocus() });
         }
     }
 
