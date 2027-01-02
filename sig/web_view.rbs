@@ -40,6 +40,7 @@ module GPUI
                      ?on_load: (^() -> void)?, ?on_message: (^(json) -> void)?) -> void
     # Only http and https addresses. In a callback of the owning window this
     # starts at once, even while hidden. Elsewhere it waits for that window to show or command the page.
+    # A file that cannot be shown leaves the page as it was, without an error or on_load.
     def load: (String url) -> void
     # At most 1 MiB. Scripts in the HTML run.
     def load_html: (String html, ?base_url: String?) -> void
