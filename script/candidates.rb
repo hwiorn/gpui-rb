@@ -4,7 +4,7 @@ require_relative "native"
 
 # Only combine files already exercised by the source and native consumer jobs.
 module Candidates
-  PLATFORMS = %w[arm64-darwin x86_64-darwin x86_64-linux-gnu aarch64-linux-gnu].freeze
+  PLATFORMS = %w[arm64-darwin x86_64-darwin x86_64-linux-gnu aarch64-linux-gnu x64-mingw-ucrt aarch64-mingw-ucrt].freeze
   module_function
 
   def checksum(dir, file)
@@ -48,7 +48,7 @@ module Candidates
       if target == "source"
         verify_source(package, spec)
       else
-        Native.verify_package(package, target, Native::ABIS)
+        Native.verify_package(package, target, Native.required_abis(target))
       end
       [path, line]
     end

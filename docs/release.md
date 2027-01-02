@@ -43,7 +43,7 @@ Treat the first run as a trial, not as a routine release.
   `THIRD_PARTY_NOTICES.json` in the gem.
 - Each host verifies checksums and installs its combined platform gem on
   every ABI. A separate job builds, installs and exercises the Ruby-platform
-  source fallback. The final `verified-gems` artifact contains exactly four
+  source fallback. The final `verified-gems` artifact contains exactly six
   platform gems, one source gem and `SHA256SUMS`. Intermediate `abi-*` and
   `gem-*` artifacts are for job handoff, not distribution.
 
@@ -63,15 +63,15 @@ may fail to load the extension.
 
 ## Candidate checks (not a release)
 
-The CI matrix targets CRuby 3.2, 3.3, 3.4 and 4.0 on Apple Silicon,
-Intel macOS and GNU Linux (x86_64 and aarch64; Ubuntu 24.04). This is
+The release matrix targets CRuby 3.2, 3.3, 3.4, 4.0 and 4.1 on Apple Silicon,
+Intel macOS, GNU Linux (x86_64 and aarch64; Ubuntu 24.04) and Windows with
+UCRT (x64; ARM64 from CRuby 3.4, its first official build). This is
 a build plan, not a compatibility claim. GNU Linux requires the matching
 glibc baseline and graphics, font, X11 and Wayland runtime libraries; see
 [the runner setup](../script/ci_linux.sh) for Ubuntu packages. The packager also knows
-Alpine Linux (x86_64 and aarch64, musl) and Windows with UCRT (x64 and ARM64).
-The platforms workflow builds and checks Alpine on both architectures and
-Windows on x64 and ARM; none of them is a release candidate until those jobs have
-passed. Building the source gem on Alpine needs
+Alpine Linux (x86_64 and aarch64, musl). The platforms workflow builds and
+checks Alpine on both architectures, which is not a release candidate, and
+Windows on every change of `main`. Building the source gem on Alpine needs
 `RUSTFLAGS="-C target-feature=-crt-static"`. On Linux, do not build or verify
 packages with `HOME=/root`: accessibility names inside the extension look like
 a path there, so set `HOME` to another directory first. Do not advertise a platform from

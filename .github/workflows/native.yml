@@ -46,6 +46,14 @@ jobs:
           - { os: macos-15-intel, platform: x86_64-darwin }
           - { os: ubuntu-24.04, platform: x86_64-linux-gnu }
           - { os: ubuntu-24.04-arm, platform: aarch64-linux-gnu }
+          - { os: windows-2025, platform: x64-mingw-ucrt, rust: stable-x86_64-pc-windows-gnu }
+          - { os: windows-11-arm, platform: aarch64-mingw-ucrt, rust: stable-aarch64-pc-windows-gnullvm }
+        exclude:
+          # Windows on ARM has official Ruby builds since 3.4.
+          - { ruby: '3.2', target: { platform: aarch64-mingw-ucrt } }
+          - { ruby: '3.3', target: { platform: aarch64-mingw-ucrt } }
+    defaults:
+      run: { shell: bash }
     env:
       PLATFORM: ${{ matrix.target.platform }}
       ABI: ${{ matrix.ruby }}
@@ -58,7 +66,7 @@ jobs:
         with:
           ruby-version: ${{ matrix.ruby }}
           rubygems: latest
-      - run: rustup default stable
+      - run: rustup default ${{ matrix.target.rust || 'stable' }}
       - run: ruby script/native.rb check-host "$PLATFORM" "$ABI"
       - run: cargo fetch --locked --manifest-path ext/gpui/Cargo.toml
       - if: runner.os == 'macOS'
@@ -69,7 +77,12 @@ jobs:
               ln -sfn "$(basename "$d")" "$(dirname "$d")/gpui"
             fi
           done
-      - run: ruby script/native.rb compile
+      - run: |
+          # The LLVM of the x64 Windows runner does not know the headers of RubyInstaller.
+          if [ "$PLATFORM" = x64-mingw-ucrt ]; then
+            export BINDGEN_EXTRA_CLANG_ARGS="--target=x86_64-w64-mingw32 -I$(cygpath -m "$RI_DEVKIT")/ucrt64/include"
+          fi
+          ruby script/native.rb compile
         env: { CARGO_NET_OFFLINE: 'true' }
       - uses: actions/upload-artifact@v4
         with:
@@ -85,7 +98,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        platform: [arm64-darwin, x86_64-darwin, x86_64-linux-gnu, aarch64-linux-gnu]
+        platform: [arm64-darwin, x86_64-darwin, x86_64-linux-gnu, aarch64-linux-gnu, x64-mingw-ucrt, aarch64-mingw-ucrt]
     env:
       PLATFORM: ${{ matrix.platform }}
     steps:
@@ -98,7 +111,7 @@ jobs:
           pattern: abi-${{ matrix.platform }}-*
           path: native
           merge-multiple: true
-      - run: ruby script/native.rb package "$PLATFORM" 3.2,3.3,3.4,4.0,4.1
+      - run: ruby script/native.rb package "$PLATFORM"
       - run: cd pkg && shasum -a 256 -- *.gem > SHA256SUMS
       - uses: actions/upload-artifact@v4
         with:
@@ -120,6 +133,14 @@ jobs:
           - { os: macos-15-intel, platform: x86_64-darwin }
           - { os: ubuntu-24.04, platform: x86_64-linux-gnu }
           - { os: ubuntu-24.04-arm, platform: aarch64-linux-gnu }
+          - { os: windows-2025, platform: x64-mingw-ucrt }
+          - { os: windows-11-arm, platform: aarch64-mingw-ucrt }
+        exclude:
+          # Windows on ARM has official Ruby builds since 3.4.
+          - { ruby: '3.2', target: { platform: aarch64-mingw-ucrt } }
+          - { ruby: '3.3', target: { platform: aarch64-mingw-ucrt } }
+    defaults:
+      run: { shell: bash }
     env:
       PLATFORM: ${{ matrix.target.platform }}
       ABI: ${{ matrix.ruby }}

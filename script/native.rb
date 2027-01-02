@@ -266,7 +266,8 @@ if $PROGRAM_NAME == __FILE__
       abort "runner mismatch: expected #{platform} CRuby #{abi}, got #{Gem::Platform.local} #{RUBY_ENGINE} #{RUBY_VERSION}"
     end
   in ["compile"] then Native.compile
+  in ["package", target] then Native.package(target, Native.required_abis(target).join(","))
   in ["package", target, list] then Native.package(target, list)
-  else abort "usage: ruby script/native.rb check-host PLATFORM ABI | compile | package PLATFORM ABI[,ABI...]"
+  else abort "usage: ruby script/native.rb check-host PLATFORM ABI | compile | package PLATFORM [ABI,ABI...]"
   end
 end

@@ -12,7 +12,9 @@ class PublishTest < Minitest::Test
         "gpui-0.0.1.pre.1-arm64-darwin.gem",
         "gpui-0.0.1.pre.1-x86_64-darwin.gem",
         "gpui-0.0.1.pre.1-x86_64-linux-gnu.gem",
-        "gpui-0.0.1.pre.1-aarch64-linux-gnu.gem"
+        "gpui-0.0.1.pre.1-aarch64-linux-gnu.gem",
+        "gpui-0.0.1.pre.1-x64-mingw-ucrt.gem",
+        "gpui-0.0.1.pre.1-aarch64-mingw-ucrt.gem"
       ],
       Publisher.names("0.0.1.pre.1")
     )

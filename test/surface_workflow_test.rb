@@ -11,7 +11,8 @@ class SurfaceWorkflowTest < Minitest::Test
   ROOT = File.expand_path("..", __dir__)
   HOSTS = {
     "arm64-darwin" => "macos-15", "x86_64-darwin" => "macos-15-intel",
-    "x86_64-linux-gnu" => "ubuntu-24.04", "aarch64-linux-gnu" => "ubuntu-24.04-arm"
+    "x86_64-linux-gnu" => "ubuntu-24.04", "aarch64-linux-gnu" => "ubuntu-24.04-arm",
+    "x64-mingw-ucrt" => "windows-2025", "aarch64-mingw-ucrt" => "windows-11-arm"
   }.freeze
 
   def workflow(name)
@@ -134,7 +135,11 @@ class SurfaceWorkflowTest < Minitest::Test
       assert_equal Native::ABIS, matrix.fetch("ruby")
       assert_equal HOSTS, matrix.fetch("target").to_h { |t| [t.fetch("platform"), t.fetch("os")] }
       assert_equal HOSTS.size, matrix.fetch("target").size
-      assert_equal %w[ruby target], matrix.keys.sort
+      assert_equal %w[exclude ruby target], matrix.keys.sort
+      skipped = matrix.fetch("exclude").group_by { |row| row.dig("target", "platform") }
+                      .transform_values { |rows| rows.map { |row| row.fetch("ruby") } }
+      unsupported = HOSTS.keys.to_h { |target| [target, Native::ABIS - Native.required_abis(target)] }
+      assert_equal unsupported.reject { |_, abis| abis.empty? }, skipped
       assert_includes job.fetch("runs-on"), "matrix.target.os"
       assert_includes job.fetch("steps").map { |s| s.dig("with", "ruby-version") }.compact.join, "matrix.ruby"
     end
@@ -144,7 +149,10 @@ class SurfaceWorkflowTest < Minitest::Test
     assert_includes runs(jobs.fetch("compile")), "ruby script/native.rb compile"
     assert_equal "compile", jobs.dig("package", "needs")
     assert_equal HOSTS.keys.sort, jobs.dig("package", "strategy", "matrix", "platform").sort
-    assert_includes runs(jobs.fetch("package")), Native::ABIS.join(",")
+    assert_match(/native\.rb package "\$PLATFORM"$/, runs(jobs.fetch("package")), "each platform takes its own Rubies")
+    rust = jobs.dig("compile", "strategy", "matrix", "target").to_h { |t| [t["platform"], t["rust"]] }.compact
+    assert_equal({ "x64-mingw-ucrt" => "stable-x86_64-pc-windows-gnu",
+                   "aarch64-mingw-ucrt" => "stable-aarch64-pc-windows-gnullvm" }, rust)
     assert_equal "package", jobs.dig("verify", "needs")
     assert_match(/shasum -a 256 -c SHA256SUMS.*script\/verify_native\.rb .*--full/m, runs(jobs.fetch("verify")))
     assert_equal "checks", jobs.dig("source", "needs")
@@ -197,6 +205,7 @@ class SurfaceWorkflowTest < Minitest::Test
     require_relative "../script/candidates"
 
     assert_equal HOSTS.keys.sort, Candidates::PLATFORMS.sort
+    assert_match(/verify_package\(package, target, Native\.required_abis\(target\)\)/, File.read("script/candidates.rb"))
     Dir.mktmpdir do |dir|
       file = Native.spec.file_name
       gem = File.join(dir, file)
