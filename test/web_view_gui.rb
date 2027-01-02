@@ -83,6 +83,15 @@ if ARGV.first
     -> { web.evaluate("document.body.textContent", &keep.("html")) },
     -> { web.clear_data { |error| keep.("cleared").call(true, error) } },
     -> { web.cookies { |list, error| keep.("empty").call(list.length, error) } },
+    # Only WebView2 has a browser process for the pages of one program, which can end alone.
+    lambda {
+      next advance.call unless RUBY_PLATFORM.include?("mingw")
+
+      find = "(Get-CimInstance Win32_Process -Filter \"ParentProcessId=#{$$} and Name='msedgewebview2.exe'\").ProcessId"
+      IO.popen(["powershell", "-NoProfile", "-Command", find], &:read).split.each { |id| Process.kill("KILL", id.to_i) }
+      GPUI.tasks.after(3) { seen["ended"] = [web.error, web.loading?]; web.load("#{base}/") }
+    },
+    -> { RUBY_PLATFORM.include?("mingw") ? web.evaluate("location.pathname", &keep.("after_end")) : advance.call },
     -> { shown.value = false; web.load("#{base}/last"); web.close; GPUI.tasks.after(0.5) { seen["closed"] = [web.url, web.loading?]; advance.call } },
     -> { GPUI.desktop.close }
   )
@@ -132,6 +141,7 @@ expected = { "set" => nil, "first" => "sid=s", "size" => [480, 240], "script_coo
              "message" => { "a" => [1, nil] }, "path" => "/next", "deleted" => true, "after_frame" => "/", "after_file" => "/", "files" => 0, "second" => "srv=1", "html" => "한글",
              "failed" => [false, false], "cleared" => true, "empty" => 0,
              "still_loading" => false, "closed" => [nil, false], "deep_message" => 1, "deep_result" => "error: the result is not a JSON value" }
+expected.update("ended" => ["the browser process ended", false], "after_end" => "/") if RUBY_PLATFORM.include?("mingw")
 expected.each { |name, value| abort "#{name}: #{result[name].inspect} instead of #{value.inspect}" unless result[name] == value }
 abort "script error: #{result["script_error"]}" unless result["script_error"].to_s.include?("missing")
 abort "asked: #{result["asked"]}" unless result["asked"].grep_v(%r{/shared|/file/}) == ["#{base}/refused", "#{base}/next", "#{base}/"]

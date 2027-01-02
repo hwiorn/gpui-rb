@@ -222,11 +222,29 @@ fn open(key: Key, config: &Config, window: &Window, cx: &mut App) -> Result<Rc<C
     Ok(core)
 }
 
-pub fn show(node: &Shown, window: &mut Window, cx: &mut App) -> Result<impl IntoElement, String> {
-    let page = page(node.id.get(), &node.config, window, cx)?;
-    if let Some(source) = &node.source {
-        page.open(source);
+/// Opens a new request. After a failure it starts the page again.
+fn open_source<'a>(
+    id: u64,
+    config: &Config,
+    source: &Source,
+    window: &mut Window,
+    cx: &'a mut App,
+) -> Result<&'a mut Page, String> {
+    let old = page(id, config, window, cx)?;
+    if source.revision > old.shown && matches!(*old.core.state.borrow(), State::Failed(_)) {
+        let key = old.core.key;
+        cx.global_mut::<Pages>().open.remove(&key);
     }
+    let page = page(id, config, window, cx)?;
+    page.open(source);
+    Ok(page)
+}
+
+pub fn show(node: &Shown, window: &mut Window, cx: &mut App) -> Result<impl IntoElement, String> {
+    let page = match &node.source {
+        Some(source) => open_source(node.id.get(), &node.config, source, window, cx)?,
+        None => page(node.id.get(), &node.config, window, cx)?,
+    };
     let core = page.core.clone();
     if let State::Failed(reason) = &*core.state.borrow() {
         return Err(reason.clone());
@@ -260,9 +278,7 @@ pub fn show(node: &Shown, window: &mut Window, cx: &mut App) -> Result<impl Into
 
 pub fn load(id: u64, config: &Config, source: &Source, window: &mut Window, cx: &mut App) {
     // When the page cannot be created, the frame that shows it says why.
-    if let Ok(page) = page(id, config, window, cx) {
-        page.open(source);
-    }
+    let _ = open_source(id, config, source, window, cx);
 }
 
 pub fn act(route: u64, page: u64, action: Action, cx: &mut App) {
@@ -490,6 +506,7 @@ impl Core {
     fn close(&self) {
         self.closed.set(true);
         self.jobs.take();
+        self.give_up_keyboard();
         if let State::Open(live) = self.state.replace(State::Failed("the page closed".into())) {
             live.close(self.private);
         }
@@ -497,9 +514,13 @@ impl Core {
 
     /// Frames say what went wrong, so draw one.
     fn fail(self: &Rc<Self>, error: String) {
+        self.loading.set(false);
+        self.error.replace(Some(error.clone()));
+        self.give_up_keyboard();
         if let State::Open(live) = self.state.replace(State::Failed(error)) {
             live.close(self.private);
         }
+        self.report();
         self.work();
         let window = self.window;
         self.app
@@ -623,6 +644,29 @@ impl Core {
             }
         };
         self.listen(&live, messages)?;
+        if !messages {
+            return self.ready(live);
+        }
+        // A page that loads before the script is registered would miss the channel.
+        let (weak, web, private) = (Rc::downgrade(self), live.web.clone(), self.private);
+        let done = AddScriptToExecuteOnDocumentCreatedCompletedHandler::create(Box::new(
+            move |result, _| {
+                let Some(core) = alive(&weak) else {
+                    live.close(private);
+                    return Ok(());
+                };
+                if let Err(error) = result.and_then(|()| core.ready(live.clone())) {
+                    live.close(private);
+                    core.fail(reason(&error));
+                }
+                Ok(())
+            },
+        ));
+        // SAFETY: The call copies the script and keeps its own reference to the handler.
+        unsafe { web.AddScriptToExecuteOnDocumentCreated(&HSTRING::from(CHANNEL), &done) }
+    }
+
+    fn ready(self: &Rc<Self>, live: Live) -> Outcome {
         Place::apply(self.place.get(), &live)?;
         self.state.replace(State::Open(live));
         self.work();
@@ -702,7 +746,16 @@ impl Core {
             web.add_SourceChanged(
                 &SourceChangedEventHandler::create(Box::new({
                     let weak = weak();
-                    move |_, _| changed(&weak)
+                    move |web, args| {
+                        // Moving inside a document asks nothing, so nothing else consumes this.
+                        if let (Some(core), Some(web), Some(args)) = (alive(&weak), web, args)
+                            && !flag(|out| args.IsNewDocument(out))
+                        {
+                            let url = text(|out| web.Source(out));
+                            take_expected(&mut core.expected.borrow_mut(), &url);
+                        }
+                        changed(&weak)
+                    }
                 })),
                 &mut token,
             )?;
@@ -800,12 +853,6 @@ impl Core {
                     })),
                     &mut token,
                 )?;
-                web.AddScriptToExecuteOnDocumentCreated(
-                    &HSTRING::from(CHANNEL),
-                    &AddScriptToExecuteOnDocumentCreatedCompletedHandler::create(Box::new(
-                        |result, _| result,
-                    )),
-                )?;
             }
             controller.add_GotFocus(
                 &FocusChangedEventHandler::create(Box::new({
@@ -857,9 +904,13 @@ impl Core {
         }
         let weak = Rc::downgrade(self);
         self.run(move |live| {
-            if let (Ok(live), Some(core)) = (live, weak.upgrade())
-                && let Err(error) = Place::apply(core.place.get(), live)
-            {
+            let (Ok(live), Some(core)) = (live, weak.upgrade()) else {
+                return;
+            };
+            if core.place.get().is_none() {
+                core.give_up_keyboard();
+            }
+            if let Err(error) = Place::apply(core.place.get(), live) {
                 eprintln!("GPUI web view placement failed: {}", reason(&error));
             }
         });
@@ -870,6 +921,7 @@ impl Core {
         unsafe {
             match content {
                 Content::Url(url) => {
+                    self.served.take();
                     self.expected.borrow_mut().push(plain(&url));
                     live.web.Navigate(&HSTRING::from(url))
                 }
@@ -877,6 +929,7 @@ impl Core {
                     html,
                     base_url: None,
                 } => {
+                    self.served.take();
                     self.own_html.set(true);
                     live.web.NavigateToString(&HSTRING::from(html))
                 }
@@ -1103,6 +1156,13 @@ impl Core {
                 });
             })
             .detach();
+    }
+
+    /// A page that goes away would take the keyboard of the window with it.
+    fn give_up_keyboard(&self) {
+        if self.focused.take() {
+            self.return_keyboard();
+        }
     }
 
     fn return_keyboard(&self) {

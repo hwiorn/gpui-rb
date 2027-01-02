@@ -27,6 +27,8 @@ PAGE = <<~HTML
 HTML
 
 results = {}
+typed = []
+shown = GPUI.state(true)
 asked = []
 answers = { "confirm" => nil }
 web = nil
@@ -98,16 +100,29 @@ steps = [
   [0.4, -> { read.call("scrolled", "scrollY > 50") }],
   [0.8, -> { web.evaluate("scrollTo(0, 0); 1"); web.evaluate("confirm('Sure?')") { |value, _| answers["confirm"] = value } }],
   [0.8, -> { accept.call }],
+  # WebView2 takes the keyboard from the window, which needs it back when the page goes away.
+  *(WINDOWS ? [
+    [0.4, -> { click.call(100, 40) }],
+    [0.4, -> { shown.value = false }],
+    [0.4, -> { typed.clear; tool.call("key", "a") }],
+    [0.4, -> { results["hidden"] = typed.join; shown.value = true }],
+    [0.4, -> { click.call(100, 40) }],
+    [0.4, -> { shown.value = false; web.close }],
+    [0.4, -> { typed.clear; tool.call("key", "b") }],
+    [0, -> { results["closed"] = typed.join }]
+  ] : []),
   [0, -> { system(*(ENV["GPUI_SHOT_TOOL"] || "import -window root").split, ENV["GPUI_SHOT"]) if ENV["GPUI_SHOT"]; GPUI.desktop.close }]
 ]
-GPUI.run(title: "Input", size: [420, 300], on_open: -> { web.load_html(PAGE, base_url: "http://localhost/") }) do |ui|
+keystroke = ->(event) { typed << event.key if event.kind == :key_down }
+GPUI.run(title: "Input", size: [420, 300], on_keystroke: keystroke, on_open: -> { web.load_html(PAGE, base_url: "http://localhost/") }) do |ui|
   ui.text("Title", style: GPUI.style(height: 30))
-  ui.web_view(web, width: 420, height: 260)
+  ui.web_view(web, width: 420, height: 260) if shown.value
 end
 
 text = "Hi 1!\na"
 expected = { "typed" => text, "menu_key" => "two", "menu_pointer" => "three", "clicks" => "click true click true double",
              "scrolled" => true }
+expected.update("hidden" => "a", "closed" => "b") if WINDOWS
 puts JSON.pretty_generate(results.merge(answers, "asked" => asked)) if ENV["GPUI_GUI_TRACE"]
 expected.each { |name, value| abort "#{name}: #{results[name].inspect} instead of #{value.inspect}" unless results[name] == value }
 abort "keys: #{results["keys"]}" unless %w[H/KeyH/s i/KeyI 1/Digit1 !/Digit1/s Enter/Enter Backspace/Backspace ArrowLeft/ArrowLeft F5/F5 Tab/Tab].all? { |key| results["keys"].split.include?(key) }
