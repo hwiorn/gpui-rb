@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-# Opens a real window on macOS and talks only to a server on this computer.
+# Opens a real window on macOS or Linux and talks only to a server on this computer.
 unless ENV["GPUI_GUI_TESTS"] == "1"
   warn "Skipped: visible window tests require GPUI_GUI_TESTS=1"
   exit 0
@@ -11,7 +11,7 @@ require "json"
 require "socket"
 require "timeout"
 
-abort "macOS only" unless RUBY_PLATFORM.include?("darwin")
+abort "macOS or Linux only" unless RUBY_PLATFORM.match?(/darwin|linux/)
 
 if ARGV.first
   require ARGV.fetch(0)

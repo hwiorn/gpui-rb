@@ -1840,10 +1840,12 @@ dependencies = [
 name = "gpui_native"
 version = "0.1.0"
 dependencies = [
+ "async-channel",
  "block2 0.6.2",
  "gpui",
  "gpui_platform",
  "image",
+ "libloading",
  "magnus",
  "objc2 0.6.5",
  "objc2-app-kit 0.3.2",

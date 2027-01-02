@@ -10,6 +10,7 @@ module GPUI
     attr_reader secure: bool
     attr_reader http_only: bool
     attr_reader same_site: (:lax | :strict)?
+    # Linux stores a cookie without same_site as :lax.
     # A domain with a leading dot also covers its subdomains. Without expires the cookie
     # ends with the session.
     def self.new: (name: String, value: String, domain: String, ?path: String, ?expires: Time?,
@@ -18,16 +19,19 @@ module GPUI
     def sent_to?: (String url) -> bool
   end
 
-  # A WKWebView page on macOS. It keeps running while hidden, until close or until its window
+  # A page in WKWebView on macOS or WebKitGTK on Linux, where libwebkit2gtk-4.1 2.42 or newer
+  # must be installed. It keeps running while hidden, until close or until its window
   # closes. Other systems show a notice and pass the reason to the blocks.
   class WebView
     MAX_HTML: Integer
     MAX_SCRIPT: Integer
     attr_reader id: Integer
 
-    # profile keeps cookies and site data between runs on macOS 14 or later; use a reverse
+    # profile keeps cookies and site data between runs on macOS 14 or later and on Linux; use a reverse
     # domain name, because Ruby programs can share the same storage. Without one they stay in memory.
-    # on_navigate decides each address the page or the user opens in the main frame.
+    # on_navigate decides each address the page or the user opens in the main frame. On Linux a
+    # link or form in an inner frame asks too, and an address that a script or redirect opens
+    # is asked after its request was sent, but before it is shown.
     # on_message receives window.webkit.messageHandlers.gpui.postMessage(value) from the main
     # frame of any page shown, so do not trust it.
     # Values that JSON cannot hold in 64 levels and 1 MiB are ignored.

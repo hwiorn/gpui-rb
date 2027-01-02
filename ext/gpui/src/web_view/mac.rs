@@ -1,15 +1,14 @@
 //! WebKit calls back while GPUI may be borrowed, so every callback is delivered later
 //! through the application's executor.
 use super::{
-    Action, Ask, Config, Content, Context, Cookie, SameSite, Shown, Source, View, WindowGroup,
-    depth::readable, json, loadable, scheme,
+    Action, Answer, Ask, Config, Content, Context, Cookie, SameSite, Shown, Source, View,
+    WindowGroup, ask_navigate, deliver, depth::readable, json, loadable, plain, prompt_title,
+    scheme, take_expected,
 };
-use crate::bridge;
 use block2::{Block, RcBlock};
 use gpui::{
     AnyWindowHandle, App, AsyncApp, Global, NativeView, PathPromptOptions, PromptLevel, Window,
 };
-use magnus::prelude::*;
 use objc2::{
     DefinedClass, MainThreadMarker, MainThreadOnly, class, define_class, msg_send,
     rc::{Allocated, Retained},
@@ -93,42 +92,6 @@ struct Facts {
     closed: Cell<bool>,
 }
 
-impl Facts {
-    /// A newer request replaces the ones before it, so they leave together.
-    fn take_expected(&self, url: &str) -> bool {
-        let mut expected = self.expected.borrow_mut();
-        let found = expected.iter().position(|address| address == url);
-        if let Some(index) = found {
-            expected.drain(..=index);
-        }
-        found.is_some()
-    }
-}
-
-/// Runs its closure exactly once, with nothing when it is dropped unanswered. WebKit
-/// raises an exception for a completion handler that is never called.
-struct Answer<T>(Option<Box<dyn FnOnce(Option<T>)>>);
-
-impl<T> Answer<T> {
-    fn new(send: impl FnOnce(Option<T>) + 'static) -> Self {
-        Self(Some(Box::new(send)))
-    }
-
-    fn give(mut self, value: T) {
-        if let Some(send) = self.0.take() {
-            send(Some(value));
-        }
-    }
-}
-
-impl<T> Drop for Answer<T> {
-    fn drop(&mut self) {
-        if let Some(send) = self.0.take() {
-            send(None);
-        }
-    }
-}
-
 define_class!(
     // SAFETY: NSObject has no subclassing requirements and Host does not implement Drop.
     #[unsafe(super(NSObject))]
@@ -163,7 +126,7 @@ define_class!(
                 return answer.give(true);
             }
             let facts = self.ivars();
-            let expected = facts.take_expected(&plain(&url));
+            let expected = take_expected(&mut facts.expected.borrow_mut(), &url);
             if expected || !facts.policy {
                 return answer.give(true);
             }
@@ -175,21 +138,7 @@ define_class!(
                     if group.failed() || host.is_none_or(|host| host.ivars().closed.get()) {
                         return false;
                     }
-                    let result = bridge().and_then(|module| {
-                        module
-                            .funcall::<_, _, bool>("dispatch_web_navigate", (route, page, url))
-                            .map_err(|e| e.to_string())
-                    });
-                    match result {
-                        Ok(allowed) => {
-                            group.wake(cx);
-                            allowed
-                        }
-                        Err(message) => {
-                            group.fail(message, cx);
-                            false
-                        }
-                    }
+                    ask_navigate((route, page), url, &group, cx)
                 });
                 answer.give(allowed);
             }).detach();
@@ -391,11 +340,7 @@ impl Host {
             let host: Retained<NSString> = msg_send![&*origin, host];
             host.to_string()
         };
-        let title = if host.is_empty() {
-            "The page says".to_string()
-        } else {
-            format!("{host} says")
-        };
+        let title = prompt_title(&host);
         let (message, window) = (message.to_string(), self.ivars().window);
         self.ivars()
             .app
@@ -413,32 +358,6 @@ impl Host {
             })
             .detach();
     }
-}
-
-fn deliver(
-    (route, page): (u64, u64),
-    kind: &str,
-    value: &Value,
-    group: &WindowGroup,
-    cx: &mut App,
-) {
-    if group.failed() {
-        return;
-    }
-    match bridge().and_then(|module| {
-        module
-            .funcall::<_, _, bool>("dispatch_web_event", (route, page, kind, value.to_string()))
-            .map_err(|e| e.to_string())
-    }) {
-        Ok(true) => group.wake(cx),
-        Ok(false) => {}
-        Err(message) => group.fail(message, cx),
-    }
-}
-
-/// WebKit reports addresses in the form of the URL Standard, whatever was typed.
-fn plain(url: &str) -> String {
-    url::Url::parse(url).map_or_else(|_| url.into(), Into::into)
 }
 
 fn request_url(action: &AnyObject) -> Option<String> {

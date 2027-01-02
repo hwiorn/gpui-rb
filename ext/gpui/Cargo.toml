@@ -21,12 +21,15 @@ rb-sys = { version = "0.9.130", features = ["stable-api-compiled-fallback"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 unicode-segmentation = "1"
+url = "2"
 
 [profile.dev]
 debug = 0
 
 [target.'cfg(target_os = "linux")'.dependencies]
 gpui_platform = { version = "=0.3.0", features = ["wayland", "x11"] }
+async-channel = "2"
+libloading = "0.8"
 
 [target.'cfg(target_os = "macos")'.dependencies]
 gpui_platform = { version = "=0.3.0", features = ["font-kit"] }
@@ -36,4 +39,3 @@ objc2-app-kit = { version = "0.3", default-features = false, features = ["NSAppl
 objc2-core-foundation = { version = "=0.3.2", default-features = false, features = ["std", "CFBase", "CFDictionary", "CFString"] }
 objc2-core-video = { version = "=0.3.2", default-features = false, features = ["CVBase", "CVBuffer", "CVImageBuffer", "CVPixelBuffer", "CVReturn"] }
 objc2-foundation = { version = "0.3", default-features = false, features = ["NSArray", "NSData", "NSDate", "NSDictionary", "NSEnumerator", "NSError", "NSGeometry", "NSHTTPCookie", "NSString", "NSURL", "NSUUID", "NSValue", "std", "block2"] }
-url = "2"

@@ -1,11 +1,15 @@
 // Other systems only check what they would show.
 #![cfg_attr(
-    not(all(target_os = "macos", feature = "host-windows")),
+    not(all(
+        any(target_os = "macos", target_os = "linux"),
+        feature = "host-windows"
+    )),
     allow(dead_code)
 )]
 
-use super::{View, WindowGroup};
+use super::{View, WindowGroup, bridge};
 use gpui::{App, Context, Window, prelude::*};
+use magnus::prelude::*;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::num::{NonZeroU16, NonZeroU64};
@@ -134,35 +138,135 @@ fn loadable(url: &str) -> bool {
     matches!(scheme(url).as_deref(), Some("http" | "https"))
 }
 
-#[cfg(all(target_os = "macos", feature = "host-windows"))]
-pub(super) use mac::{act, ask, forget, load, start};
+/// A question from a page, answered exactly once: with nothing when it is dropped, for
+/// example because the window closed. WebKit waits for every answer.
+struct Answer<T>(Option<Box<dyn FnOnce(Option<T>)>>);
 
-#[cfg(all(target_os = "macos", feature = "host-windows"))]
+impl<T> Answer<T> {
+    fn new(send: impl FnOnce(Option<T>) + 'static) -> Self {
+        Self(Some(Box::new(send)))
+    }
+
+    fn give(mut self, value: T) {
+        if let Some(send) = self.0.take() {
+            send(Some(value));
+        }
+    }
+}
+
+impl<T> Drop for Answer<T> {
+    fn drop(&mut self) {
+        if let Some(send) = self.0.take() {
+            send(None);
+        }
+    }
+}
+
+fn deliver(
+    (route, page): (u64, u64),
+    kind: &str,
+    value: &Value,
+    group: &WindowGroup,
+    cx: &mut App,
+) {
+    if group.failed() {
+        return;
+    }
+    match bridge().and_then(|module| {
+        module
+            .funcall::<_, _, bool>("dispatch_web_event", (route, page, kind, value.to_string()))
+            .map_err(|e| e.to_string())
+    }) {
+        Ok(true) => group.wake(cx),
+        Ok(false) => {}
+        Err(message) => group.fail(message, cx),
+    }
+}
+
+/// Whether on_navigate lets the page follow this address.
+fn ask_navigate((route, page): (u64, u64), url: String, group: &WindowGroup, cx: &mut App) -> bool {
+    if group.failed() {
+        return false;
+    }
+    match bridge().and_then(|module| {
+        module
+            .funcall::<_, _, bool>("dispatch_web_navigate", (route, page, url))
+            .map_err(|e| e.to_string())
+    }) {
+        Ok(allowed) => {
+            group.wake(cx);
+            allowed
+        }
+        Err(message) => {
+            group.fail(message, cx);
+            false
+        }
+    }
+}
+
+fn prompt_title(host: &str) -> String {
+    if host.is_empty() {
+        "The page says".into()
+    } else {
+        format!("{host} says")
+    }
+}
+
+/// WebKit reports addresses in the form of the URL Standard, whatever was typed.
+fn plain(url: &str) -> String {
+    url::Url::parse(url).map_or_else(|_| url.into(), Into::into)
+}
+
+/// Whether the application itself asked for this address, oldest request first. A newer
+/// request replaces the ones before it, so they leave together.
+fn take_expected(expected: &mut Vec<String>, url: &str) -> bool {
+    let url = plain(url);
+    let found = expected.iter().position(|address| *address == url);
+    if let Some(index) = found {
+        expected.drain(..=index);
+    }
+    found.is_some()
+}
+
 mod depth;
+#[cfg(all(target_os = "linux", feature = "host-windows"))]
+mod linux;
 #[cfg(all(target_os = "macos", feature = "host-windows"))]
 mod mac;
+#[cfg(all(target_os = "linux", feature = "host-windows"))]
+use linux as native;
+#[cfg(all(target_os = "macos", feature = "host-windows"))]
+use mac as native;
 
-#[cfg(not(all(target_os = "macos", feature = "host-windows")))]
-mod absent {
+#[cfg(not(all(
+    any(target_os = "macos", target_os = "linux"),
+    feature = "host-windows"
+)))]
+mod native {
     use super::*;
+
+    const MISSING: &str = "web views need macOS or Linux";
 
     pub fn start(_: WindowGroup, _: &mut App) {}
     pub fn forget(_: u64, _: &mut App) {}
     pub fn load(_: u64, _: &Config, _: &Source, _: &mut Window, _: &mut App) {}
     pub fn act(_: u64, _: u64, _: Action, _: &mut App) {}
 
+    pub fn show(_: &Shown, _: &mut Window, _: &mut App) -> Result<gpui::Empty, String> {
+        Err(MISSING.into())
+    }
+
     pub fn ask(ticket: u64, _: u64, _: &Config, ask: Ask, _: &mut Window, cx: &mut Context<View>) {
         let weak = cx.weak_entity();
         cx.defer(move |cx| {
             if let Some(view) = weak.upgrade() {
-                let value = ask.refused("web views need macOS");
+                let value = ask.refused(MISSING);
                 view.update(cx, |view, cx| view.finish_reply(ticket, Ok(value), cx));
             }
         });
     }
 }
-#[cfg(not(all(target_os = "macos", feature = "host-windows")))]
-pub(super) use absent::{act, ask, forget, load, start};
+pub(super) use native::{act, ask, forget, load, start};
 
 impl Shown {
     pub(super) fn element(&self, window: &mut Window, cx: &mut App) -> gpui::AnyElement {
@@ -175,17 +279,11 @@ impl Shown {
             Some(height) => frame.h(gpui::px(f32::from(height.get()))).flex_shrink_0(),
             None => frame.h_full(),
         };
-        #[cfg(all(target_os = "macos", feature = "host-windows"))]
-        match mac::show(self, window, cx) {
+        match native::show(self, window, cx) {
             Ok(view) => frame.child(view).into_any_element(),
             Err(error) => frame
                 .child(format!("Web view unavailable: {error}"))
                 .into_any_element(),
-        }
-        #[cfg(not(all(target_os = "macos", feature = "host-windows")))]
-        {
-            let _ = (window, cx, self.id, &self.config);
-            frame.child("Web views need macOS").into_any_element()
         }
     }
 }

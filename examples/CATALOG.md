@@ -113,7 +113,7 @@ layers, a PNM image and oblique text, what a click reports, the window cursor
 and how the window describes its frame.
 
 [web](web.rb) is a small browser: history, an address field, the cookies of the
-page and a button that clears its data. It opens a public website and needs macOS.
+page and a button that clears its data. It opens a public website and needs macOS or Linux.
 
 These are not counted as upstream programs. Run them with `gpui run examples/FILE.rb` from the checkout.
 

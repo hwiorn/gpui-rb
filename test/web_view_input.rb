@@ -1,0 +1,83 @@
+# frozen_string_literal: true
+
+# Drives a page with a real pointer and keyboard on X11. Needs xdotool and a display that
+# nobody else uses, for example: xvfb-run ruby -Ilib test/web_view_input.rb
+unless ENV["GPUI_GUI_TESTS"] == "1"
+  warn "Skipped: visible window tests require GPUI_GUI_TESTS=1"
+  exit 0
+end
+
+require "gpui"
+require "json"
+
+abort "X11 only" unless RUBY_PLATFORM.include?("linux") && !ENV["DISPLAY"].to_s.empty?
+require ENV.fetch("GPUI_NATIVE") { abort "set GPUI_NATIVE to the built extension" }
+
+PAGE = <<~HTML
+  <body style="margin:0;height:900px;background:#eef">
+  <textarea id=t style="position:absolute;left:10px;top:10px;width:300px;height:60px"></textarea>
+  <select id=s style="position:absolute;left:10px;top:90px;width:120px;height:30px"><option>one<option>two<option>three</select>
+  <button id=b style="position:absolute;left:150px;top:90px;width:100px;height:30px" onclick="log.push('click '+event.isTrusted)">Go</button>
+  <a id=a href="/away" style="position:absolute;left:10px;top:140px">away</a>
+  <p style="position:absolute;left:10px;top:160px;margin:0">some words to select in this line</p>
+  <script>var log=[];t.addEventListener("keydown",e=>log.push(e.key+"/"+e.code+(e.ctrlKey?"/c":"")+(e.shiftKey?"/s":"")));
+  b.addEventListener("dblclick",()=>log.push("double"))</script>
+HTML
+
+results = {}
+asked = []
+answers = { "confirm" => nil }
+web = nil
+steps = []
+advance = lambda do
+  pause, step = steps.shift
+  step&.call
+  GPUI.tasks.after(pause) { advance.call } if steps.any?
+end
+origin = nil
+tool = ->(*words) { system("xdotool", *words.map(&:to_s), exception: true) }
+move = ->(x, y) { tool.call("mousemove", origin[0] + x, origin[1] + y) }
+click = ->(x, y) { move.call(x, y); tool.call("click", 1) }
+read = ->(name, script) { web.evaluate(script) { |value, error| results[name] = error || value } }
+web = GPUI::WebView.new(on_navigate: ->(url) { asked << url; false }, on_load: -> { GPUI.tasks.after(0.5) { advance.call } })
+# Each step is followed by a pause for the page to react.
+steps = [
+  [0.4, -> { GPUI.desktop.window_info { |info| origin = [info.x, info.y + 30] } }],
+  [0.4, -> { click.call(100, 40) }],
+  [0.4, -> { tool.call("type", "Hi 1!") }],
+  [0.4, -> { tool.call("key", "Return", "a", "b", "BackSpace", "Left", "F5", "Tab") }],
+  [0.4, -> { read.call("typed", "t.value"); read.call("keys", "log.join(' ')") }],
+  [0.4, -> { click.call(100, 40) }],
+  [0.4, -> { tool.call("key", "--delay", 80, "ctrl+a", "ctrl+c") }],
+  [0.4, -> { tool.call("key", "--delay", 80, "End", "ctrl+End", "ctrl+v") }],
+  [0.4, -> { read.call("pasted", "t.value") }],
+  [0.4, -> { click.call(60, 105) }],
+  [0.4, -> { tool.call("key", "Down", "Return") }],
+  [0.4, -> { read.call("menu_key", "s.value"); click.call(60, 105) }],
+  [0.4, -> { click.call(60, 190) }],
+  [0.4, -> { read.call("menu_pointer", "s.value"); web.evaluate("log = []; 1") }],
+  [0.4, -> { move.call(200, 105); tool.call("click", "--repeat", 2, "--delay", 60, 1) }],
+  [0.4, -> { read.call("clicks", "log.join(' ')"); click.call(20, 148) }],
+  [0.4, -> { move.call(20, 170); tool.call("mousedown", 1); move.call(60, 172); move.call(200, 172); tool.call("mouseup", 1) }],
+  [0.8, -> { read.call("selection", "String(getSelection()).trim()"); move.call(200, 200); tool.call("click", "--repeat", 3, 5) }],
+  [0.4, -> { read.call("scrolled", "scrollY > 50") }],
+  [0.8, -> { web.evaluate("scrollTo(0, 0); 1"); web.evaluate("confirm('Sure?')") { |value, _| answers["confirm"] = value } }],
+  [0.8, -> { click.call(210, 133) }],
+  [0, -> { system("import", "-window", "root", ENV["GPUI_SHOT"]) if ENV["GPUI_SHOT"]; GPUI.desktop.close }]
+]
+GPUI.run(title: "Input", size: [420, 300], on_open: -> { web.load_html(PAGE, base_url: "http://localhost/") }) do |ui|
+  ui.text("Title", style: GPUI.style(height: 30))
+  ui.web_view(web, width: 420, height: 260)
+end
+
+text = "Hi 1!\na"
+expected = { "typed" => text, "menu_key" => "two", "menu_pointer" => "three", "clicks" => "click true click true double",
+             "scrolled" => true }
+puts JSON.pretty_generate(results.merge(answers, "asked" => asked)) if ENV["GPUI_GUI_TRACE"]
+expected.each { |name, value| abort "#{name}: #{results[name].inspect} instead of #{value.inspect}" unless results[name] == value }
+abort "keys: #{results["keys"]}" unless %w[H/KeyH/s i/KeyI 1/Digit1 !/Digit1/s Enter/Enter Backspace/Backspace ArrowLeft/ArrowLeft F5/F5 Tab/Tab].all? { |key| results["keys"].split.include?(key) }
+abort "pasted: #{results["pasted"]}" unless results["pasted"] == text * 2
+abort "selection: #{results["selection"]}" unless results["selection"].to_s.include?("words to select")
+abort "asked: #{asked}" unless asked == ["http://localhost/away"]
+abort "confirm: #{answers}" unless answers["confirm"] == true
+puts "Web view input: keys, clipboard, menus, clicks, selection, scrolling and dialogs verified"
