@@ -1,6 +1,6 @@
 Gem::Specification.new do |spec|
   spec.name = "gpui"
-  spec.version = "0.0.1.pre.2"
+  spec.version = "0.0.1.pre.3"
   spec.authors = ["Tim Lee"]
   spec.email = ["hwiorn@gmail.com"]
   spec.summary = "Typed Ruby UI tree builder and native GPUI renderer"
