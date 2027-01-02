@@ -2,6 +2,7 @@ name: Windows web view
 'on':
   push:
     branches: [windows-web-view]
+    paths: ['ext/**', 'lib/**', '.github/workflows/windows-web-view.yml']
 permissions:
   contents: read
 concurrency:
@@ -12,7 +13,7 @@ env:
 jobs:
   windows:
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -52,14 +53,6 @@ jobs:
           Get-Process | Where-Object { $_.MainWindowTitle } | Format-Table Id, ProcessName, MainWindowTitle
           Get-Process WWAHost, CloudExperienceHost*, UserOOBEBroker, SystemSettings -ErrorAction SilentlyContinue | Stop-Process -Force -PassThru
           exit 0
-      - name: Retry probe
-        if: always()
-        run: |
-          export GPUI_NATIVE="$(cygpath -m "$PWD/native/${{ matrix.platform }}/4.0/gpui_native.so")"
-          powershell -ExecutionPolicy Bypass -File .github/probe/shots.ps1 shots/retry 25 &
-          timeout 60 ruby -Ilib .github/probe/retry.rb; wait
-          echo "== without automatic reload"
-          WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--disable-auto-reload timeout 60 ruby -Ilib .github/probe/retry.rb
       - name: Window test
         if: always()
         run: |
@@ -71,12 +64,6 @@ jobs:
           export GPUI_GUI_TESTS=1 GPUI_GUI_TRACE=1 RUST_BACKTRACE=1 GPUI_NATIVE="$(cygpath -m "$PWD/native/${{ matrix.platform }}/4.0/gpui_native.so")"
           powershell -ExecutionPolicy Bypass -File .github/probe/shots.ps1 shots/input 20 & 
           ruby -Ilib test/web_view_input.rb; code=$?; wait; exit $code
-      - name: Probe
-        if: always()
-        run: |
-          export RUST_BACKTRACE=1 GPUI_NATIVE="$(cygpath -m "$PWD/native/${{ matrix.platform }}/4.0/gpui_native.so")"
-          powershell -ExecutionPolicy Bypass -File .github/probe/shots.ps1 shots/probe 50 &
-          timeout 60 ruby -Ilib .github/probe/probe.rb; code=$?; wait; exit $code
       - name: Profiles left on disk
         if: always()
         run: cd "$LOCALAPPDATA/gpui-rb/web/EBWebView" && ls | tr '\n' ' '; du -sh WV2Profile_* ; find WV2Profile_private* -type f | head -20; find . -name Cookies -exec ls -la {} +

@@ -1,0 +1,56 @@
+name: Windows web probe
+'on':
+  push:
+    branches: [windows-web-view]
+    paths: ['.github/probe/**', 'test/**', '.github/workflows/windows-web-probe.yml']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: windows-web-probe
+  cancel-in-progress: true
+jobs:
+  probe:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-2025, platform: x64-mingw-ucrt }
+          - { os: windows-11-arm, platform: aarch64-mingw-ucrt }
+    defaults:
+      run: { shell: bash }
+    steps:
+      - uses: actions/checkout@v6
+        with: { persist-credentials: false }
+      - uses: ruby/setup-ruby@v1
+        with: { ruby-version: '4.0', rubygems: latest }
+      - run: gem install json 'rexml:~>3.4' minitest fiddle --no-document
+      - uses: actions/download-artifact@v4
+        with: { name: 'native-${{ matrix.platform }}', path: native, run-id: 53274220628, github-token: '${{ github.token }}' }
+      - name: Close the first-run page
+        shell: pwsh
+        run: |
+          reg add HKLM\SOFTWARE\Policies\Microsoft\Windows\OOBE /v DisablePrivacyExperience /t REG_DWORD /d 1 /f
+          Get-Process | Where-Object { $_.MainWindowTitle } | Format-Table Id, ProcessName, MainWindowTitle
+          Get-Process WWAHost, CloudExperienceHost*, UserOOBEBroker, SystemSettings -ErrorAction SilentlyContinue | Stop-Process -Force -PassThru
+          exit 0
+      - name: Retry
+        timeout-minutes: 2
+        run: bash .github/probe/run.sh retry 40 .github/probe/retry.rb
+      - name: Retry without automatic reload
+        if: always()
+        timeout-minutes: 2
+        run: WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--disable-auto-reload bash .github/probe/run.sh retry-off 40 .github/probe/retry.rb
+      - name: Input
+        if: always()
+        timeout-minutes: 2
+        run: GPUI_GUI_TESTS=1 GPUI_GUI_TRACE=1 bash .github/probe/run.sh input 40 test/web_view_input.rb
+      - name: Probe
+        if: always()
+        timeout-minutes: 2
+        run: bash .github/probe/run.sh probe 60 .github/probe/probe.rb
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'out-${{ matrix.platform }}', path: out, if-no-files-found: ignore }

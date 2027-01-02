@@ -7,7 +7,8 @@ r = {}; asked = []; loads = 0; web = nil; steps = []; o = nil; field = GPUI.stat
 T = ->(*a) { WindowsInput.call(*a) }
 at = ->(x, y) { T.("mousemove", o[0] + x, o[1] + y) }
 read = ->(n, s) { web.evaluate(s) { |v, e| r[n] = e ? "error: #{e}" : v } }
-go = -> { w, s = steps.shift; begin; s&.call; rescue => e; r["raised"] = e.full_message(highlight: false); end; GPUI.tasks.after(w) { go.call } if steps.any? }
+T0 = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+go = -> { w, s = steps.shift; warn "STEP #{steps.size} left at #{(Process.clock_gettime(Process::CLOCK_MONOTONIC) - T0).round(1)}"; begin; s&.call; rescue => e; r["raised"] = e.full_message(highlight: false); end; GPUI.tasks.after(w) { go.call } if steps.any? }
 PAGE = '<title></title><body style="margin:0;background:#dfe"><input id=i style="position:absolute;left:10px;top:10px;width:200px"><a id=w href="/new" target=_blank style="position:absolute;left:10px;top:60px">new window</a>'
 web = GPUI::WebView.new(on_navigate: ->(u) { asked << u; !u.include?("refused") }, on_load: -> { loads += 1 })
 steps = [
