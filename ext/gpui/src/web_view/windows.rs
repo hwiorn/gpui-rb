@@ -446,10 +446,12 @@ impl Place {
         }
     }
 
+    fn seen(&self) -> bool {
+        self.visible.right > self.visible.left && self.visible.bottom > self.visible.top
+    }
+
     fn apply(place: Option<Self>, live: &Live) -> Outcome {
-        let shown = place.filter(|Self { visible, .. }| {
-            visible.right > visible.left && visible.bottom > visible.top
-        });
+        let shown = place.filter(Self::seen);
         // SAFETY: The frame is a window of this thread that lives as long as the page.
         unsafe {
             let Some(Self { visible, page }) = shown else {
@@ -667,6 +669,11 @@ impl Core {
     }
 
     fn ready(self: &Rc<Self>, live: Live) -> Outcome {
+        // The browser can end while the page starts.
+        if !matches!(*self.state.borrow(), State::Starting) {
+            live.close(self.private);
+            return Ok(());
+        }
         Place::apply(self.place.get(), &live)?;
         self.state.replace(State::Open(live));
         self.work();
@@ -907,7 +914,7 @@ impl Core {
             let (Ok(live), Some(core)) = (live, weak.upgrade()) else {
                 return;
             };
-            if core.place.get().is_none() {
+            if !core.place.get().is_some_and(|place| place.seen()) {
                 core.give_up_keyboard();
             }
             if let Err(error) = Place::apply(core.place.get(), live) {
