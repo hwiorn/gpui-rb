@@ -59,7 +59,8 @@ module GPUI
     def can_go_back?: () -> bool
     def can_go_forward?: () -> bool
 
-    # Runs in the page now open; after load, wait for on_load. Returns the value of the last
+    # Runs in the page now open, which is blank before the first load and after close. After
+    # load, wait for on_load. Returns the value of the last
     # expression, when JSON can hold it in 64 levels and 1 MiB, or an error.
     def evaluate: (String script) ?{ (json, String?) -> void } -> void
     # Includes cookies that page scripts cannot read. Without an address, the whole
