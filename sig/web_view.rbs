@@ -10,7 +10,7 @@ module GPUI
     attr_reader secure: bool
     attr_reader http_only: bool
     attr_reader same_site: (:lax | :strict)?
-    # Linux stores a cookie without same_site as :lax.
+    # Linux and Windows store a cookie without same_site as :lax.
     # A domain with a leading dot also covers its subdomains. Without expires the cookie
     # ends with the session.
     def self.new: (name: String, value: String, domain: String, ?path: String, ?expires: Time?,
@@ -19,15 +19,16 @@ module GPUI
     def sent_to?: (String url) -> bool
   end
 
-  # A page in WKWebView on macOS or WebKitGTK on Linux, where libwebkit2gtk-4.1 2.42 or newer
-  # must be installed. It keeps running while hidden, until close or until its window
+  # A page in WKWebView on macOS, WebKitGTK on Linux, where libwebkit2gtk-4.1 2.42 or newer
+  # must be installed, or WebView2 on Windows. There the page covers whatever GPUI draws in the
+  # same place, such as menus and notices. It keeps running while hidden, until close or until its window
   # closes. Other systems show a notice and pass the reason to the blocks.
   class WebView
     MAX_HTML: Integer
     MAX_SCRIPT: Integer
     attr_reader id: Integer
 
-    # profile keeps cookies and site data between runs on macOS 14 or later and on Linux; use a reverse
+    # profile keeps cookies and site data between runs on macOS 14 or later, Linux and Windows; use a reverse
     # domain name, because Ruby programs can share the same storage. Without one they stay in memory.
     # on_navigate decides each address the page or the user opens in the main frame. On Linux a
     # link or form in an inner frame asks too, and an address that a script or redirect opens
@@ -54,6 +55,7 @@ module GPUI
     # Can arrive shortly after on_load.
     def title: () -> String
     def error: () -> String?
+    # Windows reports only a few steps.
     def progress: () -> Float
     def loading?: () -> bool
     def can_go_back?: () -> bool

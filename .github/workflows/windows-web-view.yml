@@ -28,7 +28,12 @@ jobs:
         with: { ruby-version: '4.0', rubygems: latest }
       - run: rustup default stable-${{ matrix.rust }}
       - run: ruby script/native.rb check-host ${{ matrix.platform }} 4.0
-      - run: |
+      - uses: actions/cache@v4
+        id: built
+        with: { path: native, key: "native-${{ matrix.platform }}-${{ hashFiles('ext/**', 'script/licenses/**') }}" }
+      - name: Compile
+        if: steps.built.outputs.cache-hit != 'true'
+        run: |
           # The LLVM of the runner does not know the headers of RubyInstaller.
           if [ "${{ matrix.platform }}" = x64-mingw-ucrt ]; then
             export BINDGEN_EXTRA_CLANG_ARGS="--target=x86_64-w64-mingw32 -I$(cygpath -m "$RI_DEVKIT")/ucrt64/include"
@@ -48,7 +53,17 @@ jobs:
         if: always()
         run: |
           export GPUI_GUI_TESTS=1 GPUI_GUI_TRACE=1 RUST_BACKTRACE=1 GPUI_NATIVE="$(cygpath -m "$PWD/native/${{ matrix.platform }}/4.0/gpui_native.so")"
-          ruby -Ilib test/web_view_input.rb
+          powershell -ExecutionPolicy Bypass -File .github/probe/shots.ps1 shots/input 20 & 
+          ruby -Ilib test/web_view_input.rb; code=$?; wait; exit $code
+      - name: Probe
+        if: always()
+        run: |
+          export RUST_BACKTRACE=1 GPUI_NATIVE="$(cygpath -m "$PWD/native/${{ matrix.platform }}/4.0/gpui_native.so")"
+          powershell -ExecutionPolicy Bypass -File .github/probe/shots.ps1 shots/probe 50 &
+          timeout 60 ruby -Ilib .github/probe/probe.rb; code=$?; wait; exit $code
       - name: Profiles left on disk
         if: always()
-        run: ls -la "$LOCALAPPDATA/gpui-rb/web/EBWebView" | head -60 || true
+        run: cd "$LOCALAPPDATA/gpui-rb/web/EBWebView" && ls | tr '\n' ' '; du -sh WV2Profile_* ; find WV2Profile_private* -type f | head -20; find . -name Cookies -exec ls -la {} +
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'shots-${{ matrix.platform }}', path: shots, if-no-files-found: ignore }

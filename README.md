@@ -238,13 +238,14 @@ See [CLI usage](CLI.md) for scaffolding, inspection, and process restart.
 - Keep passwords and tokens in the system keychain with
   `GPUI.desktop.store_credential`, `read_credential` and `delete_credential`,
   not in a file. Check the error passed to the block.
-- On macOS and Linux, `web = GPUI::WebView.new("https://example.com/", profile: "com.example.app")`
+- On macOS, Linux and Windows, `web = GPUI::WebView.new("https://example.com/", profile: "com.example.app")`
   and `ui.web_view(web)` show a website. `web.cookies`, `set_cookie`,
   `delete_cookie` and `clear_data` manage its cookies, `web.evaluate` runs a
   script, and `on_navigate:`, `on_load:` and `on_message:` report back. A
   profile keeps logins between runs; without one they stay in memory. Websites
   can send messages and links, so check both. Linux needs WebKitGTK, for example
-  the package `libwebkit2gtk-4.1-0`; without it the page says so. Downloads, `prompt()`, the camera
+  the package `libwebkit2gtk-4.1-0`; without it the page says so. Windows uses WebView2, where
+  a page covers menus and notices that GPUI draws over it. Downloads, `prompt()`, the camera
   and the microphone are not supported.
 - `on_appearance:` receives `:light` or `:dark`. `GPUI.desktop.window_info` and
   `displays` report placement. On macOS, `preview_file` opens Quick Look and
@@ -461,8 +462,9 @@ sizes and range reads; it is not a GPU or end-to-end latency benchmark.
 Visible macOS tests are excluded by default. Only with explicit permission
 on a dedicated desktop, set GPUI_GUI_TESTS=1 and run test/lifecycle.rb
 with lib and .omnia/build on RUBYLIB. This opens and activates windows.
-Run test/web_view_gui.rb the same way on macOS or Linux, with GPUI_NATIVE set to the
-built extension. test/web_view_input.rb also needs xdotool and an X11 display of its own.
+Run test/web_view_gui.rb the same way on macOS, Linux or Windows, with GPUI_NATIVE set to the
+built extension. test/web_view_input.rb sends real input on Windows, or
+on an X11 display of its own with xdotool.
 
 ## Headless validation
 
