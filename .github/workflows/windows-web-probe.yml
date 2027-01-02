@@ -12,7 +12,7 @@ concurrency:
 jobs:
   probe:
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 12
+    timeout-minutes: 18
     strategy:
       fail-fast: false
       matrix:
@@ -36,16 +36,17 @@ jobs:
           Get-Process | Where-Object { $_.MainWindowTitle } | Format-Table Id, ProcessName, MainWindowTitle
           Get-Process WWAHost, CloudExperienceHost*, UserOOBEBroker, SystemSettings -ErrorAction SilentlyContinue | Stop-Process -Force -PassThru
           exit 0
-      - name: Repeat the input test
+      - name: Window test, busy
         timeout-minutes: 5
-        run: bash .github/probe/run.sh repeat 240 .github/probe/repeat.rb
-      - name: Window test
+        run: bash .github/probe/run.sh busy 270 .github/probe/repeat.rb test/web_view_gui.rb 5 6
+      - name: Input test
         if: always()
-        timeout-minutes: 2
-        run: GPUI_GUI_TESTS=1 bash .github/probe/run.sh window 60 test/web_view_gui.rb
-      - name: Private profiles after nine programs
+        timeout-minutes: 3
+        run: bash .github/probe/run.sh input 160 .github/probe/repeat.rb test/web_view_input.rb 6 0
+      - name: Input test, busy
         if: always()
-        run: cd "$LOCALAPPDATA/gpui-rb/web/EBWebView" && ls -d WV2Profile_* | cat
+        timeout-minutes: 3
+        run: bash .github/probe/run.sh inputbusy 160 .github/probe/repeat.rb test/web_view_input.rb 4 4
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: 'out-${{ matrix.platform }}', path: out, if-no-files-found: ignore }
