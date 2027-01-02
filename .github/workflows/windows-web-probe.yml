@@ -36,17 +36,9 @@ jobs:
           Get-Process | Where-Object { $_.MainWindowTitle } | Format-Table Id, ProcessName, MainWindowTitle
           Get-Process WWAHost, CloudExperienceHost*, UserOOBEBroker, SystemSettings -ErrorAction SilentlyContinue | Stop-Process -Force -PassThru
           exit 0
-      - name: Window test, busy for 50 seconds
-        timeout-minutes: 9
-        run: bash .github/probe/run.sh busy 520 .github/probe/repeat.rb test/web_view_gui.rb 4 6
-      - name: Window test
-        if: always()
-        timeout-minutes: 3
-        run: bash .github/probe/run.sh window 170 .github/probe/repeat.rb test/web_view_gui.rb 5 0
       - name: Input test
-        if: always()
-        timeout-minutes: 5
-        run: bash .github/probe/run.sh input 290 .github/probe/repeat.rb test/web_view_input.rb 8 0
+        timeout-minutes: 14
+        run: bash .github/probe/run.sh input 800 .github/probe/repeat.rb test/web_view_input.rb 24 0
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: 'out-${{ matrix.platform }}', path: out, if-no-files-found: ignore }

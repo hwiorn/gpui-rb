@@ -9,5 +9,5 @@ if kill -0 $pid 2>/dev/null; then
   echo "HUNG after $2 s"; tasklist | grep -iE "ruby|msedgewebview2" ; kill -9 $pid; code=1
 else wait $pid; code=$?; fi
 kill -9 $shots 2>/dev/null
-echo "exit $code"; grep -v "^request" "out/$1/log.txt" | cut -c1-400 | tail -200
+echo "exit $code"; grep -v "^request" "out/$1/log.txt" | cut -c1-3500 | tail -200
 exit $code
