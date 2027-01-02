@@ -58,7 +58,7 @@ class SurfaceWorkflowTest < Minitest::Test
   end
 
   # allium:GPUI/PlatformChecks
-  def test_alpine_and_windows_on_arm_build_and_load_the_extension
+  def test_alpine_and_windows_build_and_load_the_extension
     data = workflow("platforms")
     assert_equal %w[push workflow_dispatch], data.fetch("on").keys.sort
     alpine, windows = data.fetch("jobs").values_at("alpine", "windows")
@@ -71,9 +71,11 @@ class SurfaceWorkflowTest < Minitest::Test
     assert_match(/^export HOME=\/var\/[\w\/-]+$/, script, "a home of /root matches text inside the extension")
     assert_match(/check-host "\$PLATFORM".*native\.rb compile/m, script)
     assert_includes runs(alpine), "PLATFORM=${{ matrix.platform }}"
-    assert_equal "windows-11-arm", windows.fetch("runs-on")
-    assert_includes runs(windows), "aarch64-pc-windows-gnullvm"
-    assert_match(/check-host aarch64-mingw-ucrt.*native\.rb compile.*test\/native_demos\.rb/m, runs(windows))
+    assert_equal({ "x64-mingw-ucrt" => %w[windows-2025 x86_64-pc-windows-gnu],
+                   "aarch64-mingw-ucrt" => %w[windows-11-arm aarch64-pc-windows-gnullvm] },
+                 windows.dig("strategy", "matrix", "include").to_h { |row| [row["platform"], row.values_at("os", "rust")] })
+    assert_match(/check-host \$\{\{ matrix\.platform \}\}.*native\.rb compile.*test\/native_demos\.rb/m, runs(windows))
+    assert_includes runs(windows), "ucrt64/include", "the runner's LLVM does not know the headers of RubyInstaller"
   end
 
   # allium:GPUI/NativeChecks

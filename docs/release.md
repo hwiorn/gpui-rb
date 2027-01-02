@@ -70,8 +70,8 @@ glibc baseline and graphics, font, X11 and Wayland runtime libraries; see
 [the runner setup](../script/ci_linux.sh) for Ubuntu packages. The packager also knows
 Alpine Linux (x86_64 and aarch64, musl) and Windows with UCRT (x64 and ARM64).
 The platforms workflow builds and checks Alpine on both architectures and
-Windows on ARM; none of them is a release candidate until those jobs have
-passed. No job builds Windows on x64, so it is unverified. Building the source gem on Alpine needs
+Windows on x64 and ARM; none of them is a release candidate until those jobs have
+passed. Building the source gem on Alpine needs
 `RUSTFLAGS="-C target-feature=-crt-static"`. On Linux, do not build or verify
 packages with `HOME=/root`: accessibility names inside the extension look like
 a path there, so set `HOME` to another directory first. Do not advertise a platform from
