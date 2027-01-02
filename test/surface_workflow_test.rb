@@ -154,7 +154,8 @@ class SurfaceWorkflowTest < Minitest::Test
     assert_equal({ "x64-mingw-ucrt" => "stable-x86_64-pc-windows-gnu",
                    "aarch64-mingw-ucrt" => "stable-aarch64-pc-windows-gnullvm" }, rust)
     assert_equal "package", jobs.dig("verify", "needs")
-    assert_match(/shasum -a 256 -c SHA256SUMS.*script\/verify_native\.rb .*--full/m, runs(jobs.fetch("verify")))
+    assert_match(/Candidates\.checksum.*script\/verify_native\.rb .*--full/m, runs(jobs.fetch("verify")))
+    refute_includes runs(jobs.fetch("verify")), "shasum", "the Windows runners do not have it"
     assert_equal "checks", jobs.dig("source", "needs")
     assert_match(/gem build gpui\.gemspec.*gem install .*--local.*test\/installed\.rb/m, runs(jobs.fetch("source")))
     assert_equal %w[source verify], jobs.dig("assemble", "needs").sort
@@ -174,7 +175,7 @@ class SurfaceWorkflowTest < Minitest::Test
       commands = runs(job)
       check = commands.index('ruby script/native.rb check-host "$PLATFORM" "$ABI"')
       refute_nil check, "missing #{stage} host check"
-      assert_operator check, :<, commands.index(stage == "compile" ? "ruby script/native.rb compile" : "shasum")
+      assert_operator check, :<, commands.index(stage == "compile" ? "ruby script/native.rb compile" : "Candidates.checksum")
     end
     abi = RUBY_VERSION.split(".").first(2).join(".")
     host = Native.platform

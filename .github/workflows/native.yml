@@ -158,7 +158,7 @@ jobs:
         with:
           name: gem-${{ matrix.target.platform }}
           path: pkg
-      - run: cd pkg && shasum -a 256 -c SHA256SUMS
+      - run: ruby -r ./script/candidates -e 'Candidates.checksum("pkg", File.basename(Dir["pkg/*.gem"].fetch(0)))'
       - run: gem install json 'rexml:~>3.4' 'steep:~>1.10' --no-document
       - run: ruby script/verify_native.rb pkg/*-"$PLATFORM".gem --full
 
