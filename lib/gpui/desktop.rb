@@ -657,6 +657,8 @@ module GPUI
       @notifications.clear
       @requests.clear
       @notice = nil
+      web_views.each_value { |view| view.send(:release) }
+      web_views.clear
     end
 
     def reply(ticket, data, error)

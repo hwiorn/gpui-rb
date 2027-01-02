@@ -21,6 +21,11 @@ module GPUI
       def submit: (String placeholder) -> self
       # Zero-based draggable and drop_target indices in the current frame.
       def drag: (Integer source, to: Integer) -> self
+      # Report what a page would. Status takes the fields url, title, loading, progress, back, forward and error.
+      # Views count from zero in the current frame.
+      def web_event: (:status | :load | :message kind, ?untyped value, ?view: Integer) -> self
+      # Ask on_navigate as a page would and return its answer.
+      def web_navigate: (String url, ?view: Integer) -> bool
       # Frozen snapshot in arrival order, excluding fire-and-forget effects.
       def pending_requests: () -> Array[Symbol]
       # Answer only the first queued request. Pass nil to cancel.
@@ -33,6 +38,10 @@ module GPUI
                | (:prevent_sleep kind, bool value) -> self
                # A String for read_credential is the reason it failed.
                | (:read_credential kind, (Credential | String)? value) -> self
+               # A String for web_cookies, web_set_cookie, web_delete_cookie or web_clear_data is the reason it failed.
+               | (:web_cookies kind, Array[WebCookie] | String value) -> self
+               | (:web_set_cookie | :web_delete_cookie | :web_clear_data kind, String? value) -> self
+               | (:web_script kind, [json, String?] value) -> self
                | (:store_credential | :delete_credential kind, String? value) -> self
                | (:register_url_scheme kind, String? value) -> self
                | (:environment kind, Environment value) -> self

@@ -290,6 +290,29 @@ module GPUI
         dispatch { @session.transfer(from, target) }
       end
 
+      # Report what a page would: :status with the changed fields, :load, or :message with a JSON value.
+      def web_event(kind, value = nil, view: 0)
+        raise ArgumentError, "unknown web event" unless %i[status load message].include?(kind)
+
+        id = web_page(view)
+        dispatch do
+          @session.web_event(id, kind.to_s, JSON.generate(value))
+          @session.snapshot
+        end
+      end
+
+      # Ask on_navigate as a page would and return its answer.
+      def web_navigate(url, view: 0)
+        WebView.address(url)
+        id = web_page(view)
+        answer = nil
+        dispatch do
+          answer = @session.web_navigate(id, url)
+          @session.snapshot
+        end
+        answer
+      end
+
       def pending_requests
         raise IOError, "closed driver" if closed?
 
@@ -309,6 +332,9 @@ module GPUI
         value = value.to_h.values if kind == :system_status
         value = value.to_h if %i[window_info environment input_state platform measure_text].include?(kind) || value.is_a?(FontMetrics)
         value = value.map(&:to_h) if kind == :displays
+        if kind == :web_cookies
+          value = value.is_a?(String) ? [nil, value] : [value.map { |cookie| cookie.to_h.merge(expires: cookie.expires&.to_f) }, nil]
+        end
         if kind == :read_credential
           value = value.is_a?(Credential) ? [value.username, value.secret.unpack1("H*"), nil] : [nil, nil, value]
         end
@@ -473,7 +499,7 @@ module GPUI
       end
 
       def valid_reply?(kind, value, request)
-        return !%i[prevent_sleep system_status window_info displays environment input_state platform load_font font_names measure_text].include?(kind) if value.nil?
+        return !%i[prevent_sleep system_status window_info displays environment input_state platform load_font font_names measure_text web_cookies web_script].include?(kind) if value.nil?
 
         case kind
         when :prompt
@@ -500,6 +526,9 @@ module GPUI
         when :window_info then value.is_a?(WindowInfo)
         when :displays then value.is_a?(Array) && value.all?(DisplayInfo)
         when :register_url_scheme, :store_credential, :delete_credential then value.is_a?(String)
+        when :web_set_cookie, :web_delete_cookie, :web_clear_data then value.is_a?(String)
+        when :web_cookies then value.is_a?(String) || (value.is_a?(Array) && value.all?(WebCookie))
+        when :web_script then value.is_a?(Array) && value.size == 2 && (value[1].nil? || value[1].is_a?(String))
         when :read_credential then value.is_a?(String) || value.is_a?(Credential)
         when :system_status then value.is_a?(SystemStatus)
         when :paste_paths
@@ -515,6 +544,15 @@ module GPUI
 
       def valid_path?(value)
         value.is_a?(String) && value.valid_encoding? && !value.empty? && !value.include?("\0")
+      end
+
+      def web_page(index)
+        raise IOError, "closed driver" if closed?
+
+        page = nodes.select { |node| node["kind"] == "web_view" }[index] if index.is_a?(Integer) && index >= 0
+        raise IndexError, "unknown web view" unless page
+
+        page.fetch("id")
       end
 
       def input_id(placeholder)

@@ -414,6 +414,7 @@ module GPUI
       @text_callbacks = {}
       @image_cache_keys = {}
       @native_view_id = 0
+      @web_pages = {}
       @splits = {}
       @dirty = false
       # Rows are read lazily during native drawing, which may be skipped for
@@ -658,6 +659,7 @@ module GPUI
       when Anchored, Deferred then encode_layer(node)
       when Div then encode_div(node)
       when Embedded then node.to_h.merge(kind: :native_view, id: (@native_view_id += 1))
+      when WebPage then encode_web_page(node)
       when VirtualList then encode_list(node)
       when ContainerQuery then encode_container_query(node)
       when FileDrop then encode_file_drop(node)

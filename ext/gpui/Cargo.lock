@@ -1840,6 +1840,7 @@ dependencies = [
 name = "gpui_native"
 version = "0.1.0"
 dependencies = [
+ "block2 0.6.2",
  "gpui",
  "gpui_platform",
  "image",
@@ -1853,6 +1854,7 @@ dependencies = [
  "serde",
  "serde_json",
  "unicode-segmentation",
+ "url",
 ]
 
 [[package]]

@@ -43,6 +43,7 @@ mod transition;
 mod uniform;
 mod video;
 mod virtual_table;
+mod web_view;
 mod weight;
 mod window_drag;
 mod window_features;
@@ -72,6 +73,8 @@ enum Node {
     },
     #[serde(rename = "native_view")]
     NativeView(window_features::Embedded),
+    #[serde(rename = "web_view")]
+    WebView(web_view::Shown),
     Div(div::Container),
     Anchored(layers::Anchored),
     Deferred(layers::Deferred),
@@ -519,6 +522,7 @@ impl Node {
     ) -> AnyElement {
         match self {
             Self::NativeView(view) => view.element(window, cx),
+            Self::WebView(page) => page.element(window, cx),
             Self::Grid {
                 style,
                 gap,
@@ -1434,6 +1438,7 @@ fn run(ruby: &Ruby, snapshots: Vec<String>) -> Result<(), Error> {
         if let Some(identity) = &frames[0].window.identity {
             desktop::configure(cx, identity, failure.clone());
         }
+        web_view::start(failure.clone(), cx);
         input::bind(cx);
         if let Err(message) = menu::install(menus, cx) {
             for _ in 0..frames.len() {
@@ -1445,6 +1450,7 @@ fn run(ruby: &Ruby, snapshots: Vec<String>) -> Result<(), Error> {
         bind_navigation(cx);
         let closed = failure.clone();
         cx.on_window_closed(move |cx, id| {
+            web_view::forget(id.as_u64(), cx);
             match bridge().and_then(|module| {
                 module
                     .funcall::<_, _, bool>("dispatch_close", (id.as_u64(),))

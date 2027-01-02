@@ -238,6 +238,13 @@ See [CLI usage](CLI.md) for scaffolding, inspection, and process restart.
 - Keep passwords and tokens in the system keychain with
   `GPUI.desktop.store_credential`, `read_credential` and `delete_credential`,
   not in a file. Check the error passed to the block.
+- On macOS, `web = GPUI::WebView.new("https://example.com/", profile: "com.example.app")`
+  and `ui.web_view(web)` show a website. `web.cookies`, `set_cookie`,
+  `delete_cookie` and `clear_data` manage its cookies, `web.evaluate` runs a
+  script, and `on_navigate:`, `on_load:` and `on_message:` report back. A
+  profile keeps logins between runs; without one they stay in memory. Websites
+  can send messages and links, so check both. Downloads, `prompt()`, the camera
+  and the microphone are not supported.
 - `on_appearance:` receives `:light` or `:dark`. `GPUI.desktop.window_info` and
   `displays` report placement. On macOS, `preview_file` opens Quick Look and
   `GPUI::WindowFeatures.new(tab_group: "notes")` lets windows share tabs.
@@ -453,6 +460,7 @@ sizes and range reads; it is not a GPU or end-to-end latency benchmark.
 Visible macOS tests are excluded by default. Only with explicit permission
 on a dedicated desktop, set GPUI_GUI_TESTS=1 and run test/lifecycle.rb
 with lib and .omnia/build on RUBYLIB. This opens and activates windows.
+Run test/web_view_gui.rb the same way, with GPUI_NATIVE set to the built extension.
 
 ## Headless validation
 

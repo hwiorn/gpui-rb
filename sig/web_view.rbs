@@ -1,0 +1,78 @@
+module GPUI
+  type json = nil | bool | Integer | Float | String | Array[json] | Hash[String, json]
+
+  class WebCookie < Data
+    attr_reader name: String
+    attr_reader value: String
+    attr_reader domain: String
+    attr_reader path: String
+    attr_reader expires: Time?
+    attr_reader secure: bool
+    attr_reader http_only: bool
+    attr_reader same_site: (:lax | :strict)?
+    # A domain with a leading dot also covers its subdomains. Without expires the cookie
+    # ends with the session.
+    def self.new: (name: String, value: String, domain: String, ?path: String, ?expires: Time?,
+                   ?secure: bool, ?http_only: bool, ?same_site: (:lax | :strict)?) -> WebCookie
+    # Whether a request to this address would carry the cookie, apart from same_site.
+    def sent_to?: (String url) -> bool
+  end
+
+  # A WKWebView page on macOS. It keeps running while hidden, until close or until its window
+  # closes. Other systems show a notice and pass the reason to the blocks.
+  class WebView
+    MAX_HTML: Integer
+    MAX_SCRIPT: Integer
+    attr_reader id: Integer
+
+    # profile keeps cookies and site data between runs on macOS 14 or later; use a reverse
+    # domain name, because Ruby programs can share the same storage. Without one they stay in memory.
+    # on_navigate decides each address the page or the user opens in the main frame.
+    # on_message receives window.webkit.messageHandlers.gpui.postMessage(value) from the main
+    # frame of any page shown, so do not trust it.
+    # Values that JSON cannot hold in 64 levels and 1 MiB are ignored.
+    def initialize: (?String? url, ?profile: String?, ?on_navigate: (^(String) -> bool)?,
+                     ?on_load: (^() -> void)?, ?on_message: (^(json) -> void)?) -> void
+    # Only http and https addresses. In a callback of the owning window this
+    # starts at once, even while hidden. Elsewhere it waits for that window to show or command the page.
+    def load: (String url) -> void
+    # At most 1 MiB. Scripts in the HTML run.
+    def load_html: (String html, ?base_url: String?) -> void
+    def back: () -> void
+    def forward: () -> void
+    def reload: () -> void
+    def stop: () -> void
+    def close: () -> void
+
+    def url: () -> String?
+    # Can arrive shortly after on_load.
+    def title: () -> String
+    def error: () -> String?
+    def progress: () -> Float
+    def loading?: () -> bool
+    def can_go_back?: () -> bool
+    def can_go_forward?: () -> bool
+
+    # Runs in the page now open; after load, wait for on_load. Returns the value of the last
+    # expression, when JSON can hold it in 64 levels and 1 MiB, or an error.
+    def evaluate: (String script) ?{ (json, String?) -> void } -> void
+    # Includes cookies that page scripts cannot read. Without an address, the whole
+    # profile. Cookies that WebCookie cannot represent are left out.
+    def cookies: (?String? url) { (Array[WebCookie], String?) -> void } -> void
+    def set_cookie: (WebCookie cookie) ?{ (String?) -> void } -> void
+    def delete_cookie: (WebCookie cookie) ?{ (String?) -> void } -> void
+    # Remove the cookies, storage and caches of the profile.
+    def clear_data: () ?{ (String?) -> void } -> void
+  end
+
+  class WebPage < Data
+    attr_reader view: WebView
+    attr_reader width: Integer?
+    attr_reader height: Integer?
+  end
+
+  class Builder
+    # Show a web page. Without a size it fills its parent, which then needs one.
+    def web_view: (WebView view, ?width: Integer?, ?height: Integer?) -> WebPage
+  end
+end

@@ -33,7 +33,7 @@ surfaces = {
   "GPUI." => GPUI.singleton_methods(false),
   "GPUI::Builder" => GPUI::Builder.public_instance_methods(false) - [:children],
   "GPUI::Desktop" => GPUI::Desktop.public_instance_methods(false) -
-    %i[drain pending? closed? notification_response stop reply notice focus_request drop_focus_request],
+    %i[drain pending? closed? notification_response stop reply notice focus_request drop_focus_request web_views],
   "GPUI::Tasks" => %i[async after every animate],
   "GPUI::PixelBuffer" => %i[initialize with_native],
   "GPUI::NativePixelBuffer" => [:closed?],
@@ -90,6 +90,9 @@ surfaces = {
   "GPUI::DragPreview" => [:initialize],
   "GPUI::WindowFeatures" => %i[initialize to_h],
   "GPUI::WindowFeatures." => %i[encode native_views? layer_shell?],
+  "GPUI::WebView" => [:initialize, *GPUI::WebView.public_instance_methods(false) - %i[id inspect]],
+  "GPUI::WebCookie." => [:new],
+  "GPUI::WebCookie" => [:sent_to?],
   "GPUI::Testing::Driver." => %i[load load_windows],
   "GPUI::Testing::Driver" => [:initialize, *GPUI::Testing::Driver.public_instance_methods(false)],
   "GPUI::Picker" => [:initialize],

@@ -34,7 +34,7 @@ run(RbConfig.ruby, "test/diagnostics.rb")
 run(RbConfig.ruby, "test/completion.rb")
 manifest = %w[--manifest-path ext/gpui/Cargo.toml]
 run("cargo", "fmt", *manifest, "--check")
-run("cargo", "test", *manifest, "--locked", "--test", "headless", "--test", "editor", "--test", "highlights")
+run("cargo", "test", *manifest, "--locked", "--test", "headless", "--test", "editor", "--test", "highlights", "--test", "web_view")
 
 # Read the actual cdylib path from Cargo, including custom CARGO_TARGET_DIRs.
 def build(manifest, crate, destination)

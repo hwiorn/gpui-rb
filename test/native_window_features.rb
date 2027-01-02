@@ -11,6 +11,30 @@ frame = GPUI::Session.new(size: [300, 160], features:) do |ui|
 end.snapshot
 GPUI.send(:native_validate, frame)
 
+# allium:GPUI/WebPage
+web = GPUI::WebView.new("https://example.com/", profile: "org.example")
+page = GPUI::Session.new { |ui| ui.web_view(web, width: 200) }.snapshot
+GPUI.send(:native_validate, page)
+[->(node) { node["source"]["url"] = "file:///etc/passwd" }, ->(node) { node["source"]["html"] = "both" },
+ ->(node) { node["source"]["revision"] = 0 }, ->(node) { node["id"] = 0 }, ->(node) { node["width"] = 0 },
+ ->(node) { node["config"]["policy"] = 1 }].each_with_index do |change, index|
+  broken = JSON.parse(page)
+  change.call(broken.fetch("children").fetch(0))
+  begin
+    GPUI.send(:native_validate, JSON.generate(broken))
+  rescue ArgumentError
+    next
+  end
+  abort "invalid web view accepted: #{index}"
+end
+cookie = { name: "a", value: "b", domain: "c.com", path: "/", expires: nil, secure: false, http_only: true, same_site: "lax" }
+config = { policy: false, messages: false }
+GPUI.send(:native_validate_commands, [{ kind: "web_load", page: 1, config:, source: { revision: 1, html: "x" } }, { kind: "web_action", page: 1, action: "back" }, { kind: "web_cookies", ticket: 1, page: 1, config: },
+                                      { kind: "web_set_cookie", ticket: 1, page: 1, config:, cookie: },
+                                      { kind: "web_delete_cookie", ticket: 1, page: 1, config:, cookie: },
+                                      { kind: "web_clear_data", ticket: 1, page: 1, config: },
+                                      { kind: "web_script", ticket: 1, page: 1, config:, script: "1" }].map { |c| JSON.generate(c) })
+
 # allium:GPUI/LayerShellPlacement
 # allium:GPUI/WindowIcon
 shell = { layer: :top, edges: %i[top left right], margin: [4, 8, 0, 8], reserve: 32, reserve_edge: :top, keyboard: :exclusive, namespace: "bar" }

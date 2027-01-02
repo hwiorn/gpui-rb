@@ -108,7 +108,7 @@ Routes:
 | `DisplayChanges` | * | Ruby | `on_system_event:` reports `:displays`; ask `GPUI::Desktop#displays` for the new list |
 | `DisplayEvent` | * | Ruby | `on_system_event:` reports `:displays`; ask `GPUI::Desktop#displays` for the new list |
 | `PlatformDisplay` | * | Ruby | `GPUI::Desktop#displays` |
-| `NativeView` | * | Rust | embedding from Rust; Ruby has `GPUI::Builder#native_view` |
+| `NativeView` | * | Rust | embedding from Rust; Ruby has `GPUI::Builder#native_view` and `GPUI::Builder#web_view` |
 
 ## Style and layout
 

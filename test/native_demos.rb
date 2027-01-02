@@ -14,7 +14,8 @@ ensure
   driver&.close
 end
 marks = GPUI::Testing::Driver.load(File.join(__dir__, "../examples/marks.rb"))
-[marks, *GPUI::Testing::Driver.load_windows(File.join(__dir__, "../examples/services.rb"))].each do |driver|
+web = GPUI::Testing::Driver.load(File.join(__dir__, "../examples/web.rb"))
+[marks, web, *GPUI::Testing::Driver.load_windows(File.join(__dir__, "../examples/services.rb"))].each do |driver|
   GPUI.send(:native_validate, driver.snapshot)
 ensure
   driver.close

@@ -1,0 +1,97 @@
+# frozen_string_literal: true
+
+# Opens a real window on macOS and talks only to a server on this computer.
+unless ENV["GPUI_GUI_TESTS"] == "1"
+  warn "Skipped: visible window tests require GPUI_GUI_TESTS=1"
+  exit 0
+end
+
+require "gpui"
+require "json"
+require "socket"
+require "timeout"
+
+abort "macOS only" unless RUBY_PLATFORM.include?("darwin")
+
+if ARGV.first
+  require ARGV.fetch(0)
+  base = ARGV.fetch(1)
+  seen = {}
+  shown = GPUI.state(true)
+  steps = []
+  asked = []
+  advance = -> { steps.shift&.call }
+  web = nil
+  web = GPUI::WebView.new(profile: ARGV.fetch(2), on_load: -> { seen["still_loading"] ||= web.loading?; advance.call },
+                          on_navigate: ->(url) { asked << url
+                            next true unless url.end_with?("/refused")
+
+                            GPUI.tasks.after(0.2) { advance.call }
+                            false
+                          },
+                          on_message: ->(value) { seen["message"] = value; advance.call })
+  sid = GPUI::WebCookie.new(name: "sid", value: "s", domain: "127.0.0.1", http_only: true, expires: Time.now + 600)
+  keep = ->(name) { ->(value, error) { seen[name] = error ? "error: #{error}" : value; advance.call } }
+  steps.push(
+    -> { web.evaluate("document.body.textContent", &keep.("first")) },
+    -> { web.evaluate("document.cookie", &keep.("script_cookies")) },
+    -> { web.evaluate("missing()", &keep.("script_error")) },
+    -> { web.cookies("#{base}/") { |list, error| keep.("jar").call(list.to_h { |c| [c.name, c.http_only] }, error) } },
+    -> { web.evaluate("let deep = []; for (let i = 0; i < 110; i++) deep = [deep]; window.webkit.messageHandlers.gpui.postMessage(deep); 1", &keep.("deep_message")) },
+    -> { web.evaluate("let nest = []; for (let i = 0; i < 110; i++) nest = [nest]; nest", &keep.("deep_result")) },
+    -> { web.evaluate("window.webkit.messageHandlers.gpui.postMessage({a: [1, null]}); 1") },
+    -> { web.evaluate("location.href = '/refused'; 1") },
+    -> { web.evaluate("location.href = '/next'; 1") },
+    -> { web.evaluate("location.pathname", &keep.("path")) },
+    -> { web.back },
+    -> { web.delete_cookie(sid) { |error| keep.("deleted").call(true, error) } },
+    -> { web.load("#{base}/first"); web.load(base.sub("http", "HTTP")) },
+    -> { web.evaluate("document.body.textContent", &keep.("second")) },
+    -> { web.load_html("<title>Own</title><p>한글</p>") },
+    -> { web.evaluate("document.body.textContent", &keep.("html")) },
+    -> { web.clear_data { |error| keep.("cleared").call(true, error) } },
+    -> { web.cookies { |list, error| keep.("empty").call(list.length, error) } },
+    -> { shown.value = false; web.load("#{base}/last"); web.close; GPUI.tasks.after(0.5) { seen["closed"] = [web.url, web.loading?]; advance.call } },
+    -> { GPUI.desktop.close }
+  )
+  GPUI.run(title: "Web view test", size: [500, 300], on_open: -> { web.set_cookie(sid) { |error| seen["set"] = error; web.load("#{base}/") } }) do |ui|
+    ui.text("#{web.title} #{web.progress}")
+    ui.web_view(web, width: 480, height: 240) if shown.value
+  end
+  puts JSON.generate(seen.merge("asked" => asked))
+  exit
+end
+
+library = ENV.fetch("GPUI_NATIVE") { abort "set GPUI_NATIVE to the built extension" }
+server = TCPServer.new("127.0.0.1", 0)
+Thread.new do
+  loop do
+    client = server.accept
+    client.gets
+    sent = ""
+    while (line = client.gets) && line != "\r\n"
+      sent = line.split(":", 2).last.strip if line.downcase.start_with?("cookie:")
+    end
+    client.write("HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nSet-Cookie: srv=1; HttpOnly; Path=/; Max-Age=600\r\n" \
+                 "Content-Length: #{sent.bytesize}\r\nConnection: close\r\n\r\n#{sent}")
+    client.close
+  end
+end
+base = "http://127.0.0.1:#{server.addr[1]}"
+pipe = IO.popen([RbConfig.ruby, "-Ilib", __FILE__, library, base, "org.gpui-rb.test.web"])
+begin
+  result = JSON.parse(Timeout.timeout(40) { pipe.read })
+rescue Timeout::Error
+  Process.kill("KILL", pipe.pid)
+  abort "the web view did not finish"
+end
+pipe.close
+abort "the window failed" unless $?.success?
+expected = { "set" => nil, "first" => "sid=s", "script_cookies" => "", "jar" => { "sid" => true, "srv" => true },
+             "message" => { "a" => [1, nil] }, "path" => "/next", "deleted" => true, "second" => "srv=1", "html" => "한글",
+             "cleared" => true, "empty" => 0,
+             "still_loading" => false, "closed" => [nil, false], "deep_message" => 1, "deep_result" => "error: the result is not a JSON value" }
+expected.each { |name, value| abort "#{name}: #{result[name].inspect} instead of #{value.inspect}" unless result[name] == value }
+abort "script error: #{result["script_error"]}" unless result["script_error"].to_s.include?("missing")
+abort "asked: #{result["asked"]}" unless result["asked"] == ["#{base}/refused", "#{base}/next", "#{base}/"]
+puts "Web view: cookies, scripts, messages, navigation and storage verified"

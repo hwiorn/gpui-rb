@@ -310,6 +310,7 @@ Dir.mktmpdir("diagnostics-", ".") do |dir|
     GPUI::Drawing.new(10, 10).text(1, 2, "Label", color: "#112233", align: :bottom)
     GPUI::Drawing.new(10, 10).circle(1, 2, 3, fill: "#112233", opacity: :dim)
     GPUI::Drawing.new(10, 10).gradient_path("path", from: "#112233", to: "#111111")
+    GPUI.build { |ui| ui.web_view("https://example.com") }
   RUBY
   log, status = Tempfile.create("Steepfile-", ".") do |config|
     original = File.read("Steepfile")
@@ -333,7 +334,7 @@ Dir.mktmpdir("diagnostics-", ".") do |dir|
   expected.concat((188..234).to_a)
   expected.concat((236..245).to_a)
   expected.concat((252..282).to_a)
-  expected.concat((285..303).to_a)
+  expected.concat((285..304).to_a)
   abort "#{log}\nUnexpected diagnostics: #{lines.uniq.sort.inspect}" unless status.exitstatus == 1 && lines.uniq.sort == expected
   puts "Rejected all #{expected.size} invalid calls"
 end

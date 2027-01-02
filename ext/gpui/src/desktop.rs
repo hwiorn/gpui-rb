@@ -1,6 +1,6 @@
 use super::{
     View, WindowGroup, apply_update, bridge, chord, fonts, image_media, image_provider, menu,
-    weight::Weight, window_features,
+    web_view, weight::Weight, window_features,
 };
 use gpui::{
     ActivationPolicy, ActivityGuard, AnyElement, App, Bounds, ClipboardEntry, ClipboardItem,
@@ -135,6 +135,43 @@ impl From<Edge> for ResizeEdge {
 #[derive(Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 enum Command {
+    WebLoad {
+        page: u64,
+        config: web_view::Config,
+        source: web_view::Source,
+    },
+    WebAction {
+        page: u64,
+        action: web_view::Action,
+    },
+    WebCookies {
+        ticket: u64,
+        page: u64,
+        config: web_view::Config,
+    },
+    WebSetCookie {
+        ticket: u64,
+        page: u64,
+        config: web_view::Config,
+        cookie: web_view::Cookie,
+    },
+    WebDeleteCookie {
+        ticket: u64,
+        page: u64,
+        config: web_view::Config,
+        cookie: web_view::Cookie,
+    },
+    WebClearData {
+        ticket: u64,
+        page: u64,
+        config: web_view::Config,
+    },
+    WebScript {
+        ticket: u64,
+        page: u64,
+        config: web_view::Config,
+        script: String,
+    },
     Environment {
         ticket: u64,
     },
@@ -833,7 +870,7 @@ fn resolve(
 }
 
 impl View {
-    fn finish_reply(&self, ticket: u64, result: Result<Value, String>, cx: &mut App) {
+    pub(super) fn finish_reply(&self, ticket: u64, result: Result<Value, String>, cx: &mut App) {
         if self.failure.failed() {
             return;
         }
@@ -852,6 +889,61 @@ impl Command {
         cx: &mut Context<View>,
     ) -> Result<(), String> {
         match self {
+            Self::WebLoad {
+                page,
+                config,
+                source,
+            } => web_view::load(page, &config, &source, window, cx),
+            Self::WebAction { page, action } => web_view::act(view.route, page, action, cx),
+            Self::WebCookies {
+                ticket,
+                page,
+                config,
+            } => web_view::ask(ticket, page, &config, web_view::Ask::Cookies, window, cx),
+            Self::WebSetCookie {
+                ticket,
+                page,
+                config,
+                cookie,
+            } => web_view::ask(
+                ticket,
+                page,
+                &config,
+                web_view::Ask::SetCookie(cookie),
+                window,
+                cx,
+            ),
+            Self::WebDeleteCookie {
+                ticket,
+                page,
+                config,
+                cookie,
+            } => web_view::ask(
+                ticket,
+                page,
+                &config,
+                web_view::Ask::DeleteCookie(cookie),
+                window,
+                cx,
+            ),
+            Self::WebClearData {
+                ticket,
+                page,
+                config,
+            } => web_view::ask(ticket, page, &config, web_view::Ask::ClearData, window, cx),
+            Self::WebScript {
+                ticket,
+                page,
+                config,
+                script,
+            } => web_view::ask(
+                ticket,
+                page,
+                &config,
+                web_view::Ask::Script(script),
+                window,
+                cx,
+            ),
             Self::Environment { ticket } => reply(view.route, ticket, Ok(environment(cx)))?,
             Self::SetSearchText { text } => write_search_text(text, cx),
             Self::SearchText { ticket } => {

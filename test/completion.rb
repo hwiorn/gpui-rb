@@ -53,7 +53,7 @@ begin
                  virtual_table center grid scroll viewport image fade dock svg draggable drop_target
                  choice stepper progress tree virtual_tree file_drop rich_text vector_image video split interactive slider picker data_grid line_plot candlestick_plot
                  anchored deferred tab_group list uniform_list container_query surface sprite image_cache
-                 gallery_image gif native_view div interactive_text spring spring_phase opacity_sequence
+                 gallery_image gif native_view web_view div interactive_text spring spring_phase opacity_sequence
                  event_scope custom_element text_layout measured_canvas accessible img svg_data with_animation
                  with_animations with_spring scroll_anchor image_content cached_image rich_text_layout auxiliary]
     nested = ->(body) { "GPUI.build do |ui|\nui.column do |child|\n#{body}\nend\nend\n" }
@@ -339,6 +339,7 @@ begin
       [nested.call('child.file_~drop(on_drop: ->(paths) {}) {}'), "::Array[::String]", "external"],
       [nested.call("child.container_~query {}"), "::GPUI::ContainerQuery", "logical pixels"],
       [nested.call("child.lis~t(count: 1) {}"), "::GPUI::VirtualList", "Variable-height"],
+      [nested.call('child.web_~view(GPUI::WebView.new)'), "::GPUI::WebPage", "fills its parent"],
       [nested.call('child.nativ~e_view(:text, "A", width: 80, height: 80)'), "::GPUI::Embedded", "WKWebView"],
       [nested.call("child.ancho~red(x: 1, y: 2) {}"), "::GPUI::Anchored", "window-relative"],
       [nested.call("child.di~v {}"), "::GPUI::Div", "group_hover"],
