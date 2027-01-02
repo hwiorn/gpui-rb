@@ -117,6 +117,9 @@ struct Core {
     loading: Cell<bool>,
     progress: Cell<f64>,
     error: RefCell<Option<String>>,
+    /// The address of the last navigation, and whether it failed.
+    address: RefCell<String>,
+    failed: Cell<bool>,
     reporting: Cell<bool>,
     /// Results already on their way must not reach Ruby after the page closed.
     closed: Cell<bool>,
@@ -201,6 +204,8 @@ fn open(key: Key, config: &Config, window: &Window, cx: &mut App) -> Result<Rc<C
         loading: Cell::default(),
         progress: Cell::default(),
         error: RefCell::default(),
+        address: RefCell::default(),
+        failed: Cell::default(),
         reporting: Cell::default(),
         closed: Cell::default(),
     });
@@ -274,8 +279,15 @@ pub fn act(route: u64, page: u64, action: Action, cx: &mut App) {
     let Some(page) = pages.open.get(&key) else {
         return;
     };
+    let weak = Rc::downgrade(&page.core);
     page.core.run(move |live| {
-        let Ok(live) = live else { return };
+        let (Ok(live), Some(core)) = (live, weak.upgrade()) else {
+            return;
+        };
+        // The application may try an address that failed again.
+        if !matches!(action, Action::Stop) {
+            core.failed.set(false);
+        }
         // SAFETY: These calls have no conditions. They fail only when the browser ended,
         // which ProcessFailed reports.
         let _ = unsafe {
@@ -912,24 +924,31 @@ impl Core {
         // SAFETY: Both calls only write to their argument.
         let (url, mut id) = unsafe { (text(|out| args.Uri(out)), 0) };
         let _ = unsafe { args.NavigationId(&mut id) };
-        eprintln!("TRACE starting {id} {url}");
         if !known(&url) {
             return false;
         }
         let own_html = scheme(&url).as_deref() == Some("data") && self.own_html.take();
         let expected = own_html || take_expected(&mut self.expected.borrow_mut(), &url);
+        // WebView2 tries an address that failed again and again, which would drop the reason
+        // and ask about it each time. Nothing else can ask for it, because a failed page is
+        // empty, except the application.
+        if !expected && self.failed.get() && *self.address.borrow() == url {
+            return false;
+        }
         if !expected && self.policy {
             // WebView2 waits for no later answer. Updating the window fails rather than
             // panics while GPUI is borrowed, and then the page stays where it is.
             let (key, group) = (self.key, self.group.clone());
             let allowed = self.window.update(&mut self.app.clone(), |_, _, cx| {
-                ask_navigate(key, url, &group, cx)
+                ask_navigate(key, url.clone(), &group, cx)
             });
             if !matches!(allowed, Ok(true)) || self.closed.get() {
                 return false;
             }
         }
         self.navigation.set(id);
+        self.address.replace(url);
+        self.failed.set(false);
         self.loading.set(true);
         self.progress.set(0.1);
         self.error.take();
@@ -954,7 +973,6 @@ impl Core {
                 .HttpStatusCode(&mut answer)?;
             flag(|out| args.IsSuccess(out))
         };
-        eprintln!("TRACE completed {id} of {} ok={success} problem={} http={answer}", self.navigation.get(), problem.0);
         if id != self.navigation.get() {
             return Ok(());
         }
@@ -972,6 +990,7 @@ impl Core {
             ];
             if !harmless.contains(&problem) {
                 self.error.replace(Some(describe(problem)));
+                self.failed.set(true);
             }
             self.report();
         }
