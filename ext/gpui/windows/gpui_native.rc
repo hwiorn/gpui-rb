@@ -1,0 +1,4 @@
+// GPUI brings a manifest for programs, which Windows ignores in a library. Number 2 counts
+// for the imports of a library, and ruby.exe asks for no version of the common controls.
+#define RT_MANIFEST 24
+2 RT_MANIFEST "gpui_native.manifest"

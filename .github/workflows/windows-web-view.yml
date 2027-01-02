@@ -28,7 +28,12 @@ jobs:
         with: { ruby-version: '4.0', rubygems: latest }
       - run: rustup default stable-${{ matrix.rust }}
       - run: ruby script/native.rb check-host ${{ matrix.platform }} 4.0
-      - run: ruby script/native.rb compile
+      - run: |
+          # The LLVM of the runner does not know the headers of RubyInstaller.
+          if [ "${{ matrix.platform }}" = x64-mingw-ucrt ]; then
+            export BINDGEN_EXTRA_CLANG_ARGS="--target=x86_64-w64-mingw32 -I$(cygpath -m "$RI_DEVKIT")/ucrt64/include"
+          fi
+          ruby script/native.rb compile
       - run: gem install json 'rexml:~>3.4' minitest fiddle --no-document
       - run: ruby -Ilib -r./native/${{ matrix.platform }}/4.0/gpui_native.so test/native_demos.rb
       - uses: actions/upload-artifact@v4

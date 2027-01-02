@@ -16,5 +16,6 @@ Gem::Specification.new do |spec|
                    "examples/*.rb", "examples/{gpui,awesome_gpui}/*.rb", "examples/gpui/media/*.{png,jpg,svg,gif}",
                    "examples/catalog.json", "examples/CATALOG.md", "bin/gpui", "CLI.md", "lib/**/*.rb",
                    "sig/**/*.rbs", "README.md", "LICENSE", "CREDITS.md",
-                   "ext/gpui/LICENSE-APACHE", "ext/gpui/Cargo.{toml,lock}", "ext/gpui/src/**/*.rs"]
+                   "ext/gpui/LICENSE-APACHE", "ext/gpui/Cargo.{toml,lock}", "ext/gpui/build.rs",
+                   "ext/gpui/windows/*", "ext/gpui/src/**/*.rs"]
 end
