@@ -202,4 +202,46 @@ class JsonStoreTest < Minitest::Test
     [0, -1, 1.2].each { |size| assert_raises(ArgumentError) { store(max_bytes: size) } }
     ["", " ", 3].each { |id| assert_raises(ArgumentError) { GPUI::JsonStore.new(@path, format: id) } }
   end
+
+  # Windows cannot replace an open file, so the store closes it just before.
+  if RUBY_PLATFORM.match?(/mingw|mswin/)
+    # allium:GPUI/JsonStore
+    def test_no_other_store_writes_between_closing_and_replacing
+      Dir.mktmpdir do |dir|
+        folder = File.join(dir, "data")
+        other = File.join(dir, "alias")
+        Dir.mkdir(folder)
+        system("cmd", "/c", "mklink", "/J", other.tr("/", "\\"), folder.tr("/", "\\"), out: File::NULL, exception: true)
+        file = File.join(folder, "State.json")
+        store = GPUI::JsonStore.new(file, format: "test")
+        store.write({ "by" => "first" })
+        %w[State.json state.json].each do |name|
+          late = GPUI::JsonStore.new(File.join(other, name), format: "test")
+          late.read
+          refused = []
+          between_closing_and_replacing(lambda {
+            refused << assert_raises(GPUI::JsonStore::Conflict) { late.write({ "by" => "late" }) }
+            File.delete(file)
+            fresh = GPUI::JsonStore.new(File.join(other, name), format: "test")
+            refused << assert_raises(GPUI::JsonStore::Conflict) { fresh.write({ "by" => "fresh" }) }
+          }) { store.write({ "by" => name }) }
+          assert_equal ["file is busy"] * 2, refused.map(&:message)
+          assert_equal({ "by" => name }, GPUI::JsonStore.new(file, format: "test").read)
+        end
+        assert_equal ["State.json"], Dir.children(folder)
+      end
+    end
+
+    def between_closing_and_replacing(action)
+      rename = File.method(:rename)
+      File.define_singleton_method(:rename) do |*paths|
+        File.define_singleton_method(:rename, rename)
+        action.call
+        rename.call(*paths)
+      end
+      yield
+    ensure
+      File.define_singleton_method(:rename, rename)
+    end
+  end
 end

@@ -70,7 +70,7 @@ module GPUI
     private
 
     def create(source)
-      File.link(source, path)
+      one_writer { File.link(source, path) }
     rescue Errno::EEXIST
       raise Conflict, "refusing to overwrite an existing file"
     end
@@ -86,29 +86,41 @@ module GPUI
           verify_path(file.stat)
           File.rename(source, path) unless RegularFile::WINDOWS
         end
-        File.rename(source, path) if RegularFile::WINDOWS
+        replace_closed(source) if RegularFile::WINDOWS
       end
     rescue Errno::ENOENT, Errno::ELOOP
       raise Conflict, "file removed or replaced"
-    rescue Errno::EACCES
-      raise unless RegularFile::WINDOWS
+    end
 
-      raise Conflict, "file is busy"
+    def replace_closed(source)
+      File.rename(source, path)
+    rescue Errno::EACCES
+      raise Conflict, "file is open elsewhere or may not be replaced"
     end
 
     # Windows replaces only files that nobody has open, so the lock on the file itself ends
-    # just before. Keep other stores out with a lock beside it.
+    # just before. A lock file in the same directory keeps other stores out, whatever path or
+    # user they come from.
     def one_writer
       return yield unless RegularFile::WINDOWS
 
-      require "digest/sha2"
-      require "tmpdir"
-      name = "gpui-#{Digest::SHA256.hexdigest(path.downcase)}.lock"
-      File.open(File.join(Dir.tmpdir, name), File::RDWR | File::CREAT, 0o600) do |lock|
-        raise Conflict, "file is busy" unless lock.flock(File::LOCK_EX | File::LOCK_NB)
+      guard = File.join(File.dirname(path), ".#{File.basename(path)}.gpui-lock")
+      begin
+        File.open(guard, File::RDWR | File::CREAT, 0o600) do |lock|
+          raise Conflict, "file is busy" unless lock.flock(File::LOCK_EX | File::LOCK_NB)
 
-        yield
+          yield
+        end
+      ensure
+        remove_guard(guard)
       end
+    end
+
+    # Windows refuses to delete the file while another store has it open.
+    def remove_guard(guard)
+      File.delete(guard)
+    rescue Errno::EACCES, Errno::ENOENT
+      nil
     end
 
     def revision(stat, bytes)
