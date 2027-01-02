@@ -20,7 +20,10 @@ if ARGV.first
   shown = GPUI.state(true)
   steps = []
   asked = []
-  advance = -> { steps.shift&.call }
+  advance = lambda {
+    warn "#{steps.length} steps left: #{seen.keys.last}" if ENV["GPUI_GUI_TRACE"]
+    steps.shift&.call
+  }
   web = nil
   web = GPUI::WebView.new(profile: ARGV.fetch(2), on_load: -> { seen["still_loading"] ||= web.loading?; advance.call },
                           on_navigate: ->(url) { asked << url
@@ -34,6 +37,7 @@ if ARGV.first
   keep = ->(name) { ->(value, error) { seen[name] = error ? "error: #{error}" : value; advance.call } }
   steps.push(
     -> { web.evaluate("document.body.textContent", &keep.("first")) },
+    -> { web.evaluate("[innerWidth, innerHeight]", &keep.("size")) },
     -> { web.evaluate("document.cookie", &keep.("script_cookies")) },
     -> { web.evaluate("missing()", &keep.("script_error")) },
     -> { web.cookies("#{base}/") { |list, error| keep.("jar").call(list.to_h { |c| [c.name, c.http_only] }, error) } },
@@ -54,7 +58,10 @@ if ARGV.first
     -> { shown.value = false; web.load("#{base}/last"); web.close; GPUI.tasks.after(0.5) { seen["closed"] = [web.url, web.loading?]; advance.call } },
     -> { GPUI.desktop.close }
   )
-  GPUI.run(title: "Web view test", size: [500, 300], on_open: -> { web.set_cookie(sid) { |error| seen["set"] = error; web.load("#{base}/") } }) do |ui|
+  GPUI.run(title: "Web view test", size: [500, 300], on_open: lambda {
+    # An interrupted run leaves its cookies in the profile.
+    web.clear_data { web.set_cookie(sid) { |error| seen["set"] = error; web.load("#{base}/") } }
+  }) do |ui|
     ui.text("#{web.title} #{web.progress}")
     ui.web_view(web, width: 480, height: 240) if shown.value
   end
@@ -64,30 +71,34 @@ end
 
 library = ENV.fetch("GPUI_NATIVE") { abort "set GPUI_NATIVE to the built extension" }
 server = TCPServer.new("127.0.0.1", 0)
-Thread.new do
-  loop do
-    client = server.accept
-    client.gets
-    sent = ""
-    while (line = client.gets) && line != "\r\n"
-      sent = line.split(":", 2).last.strip if line.downcase.start_with?("cookie:")
-    end
-    client.write("HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nSet-Cookie: srv=1; HttpOnly; Path=/; Max-Age=600\r\n" \
-                 "Content-Length: #{sent.bytesize}\r\nConnection: close\r\n\r\n#{sent}")
-    client.close
+answer = lambda do |client|
+  path = client.gets
+  warn "request: #{path}" if ENV["GPUI_GUI_TRACE"]
+  sent = ""
+  while (line = client.gets) && line != "\r\n"
+    sent = line.split(":", 2).last.strip if line.downcase.start_with?("cookie:")
   end
+  client.write("HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nSet-Cookie: srv=1; HttpOnly; Path=/; Max-Age=600\r\n" \
+               "Content-Length: #{sent.bytesize}\r\nConnection: close\r\n\r\n#{sent}")
+rescue SystemCallError
+  # A newer load drops the connection of the one before it.
+  nil
+ensure
+  client.close
 end
+# WebKit can hold a connection open before it sends anything, so never wait for one alone.
+Thread.new { loop { Thread.new(server.accept, &answer) } }
 base = "http://127.0.0.1:#{server.addr[1]}"
 pipe = IO.popen([RbConfig.ruby, "-Ilib", __FILE__, library, base, "org.gpui-rb.test.web"])
 begin
-  result = JSON.parse(Timeout.timeout(40) { pipe.read })
+  result = JSON.parse(Timeout.timeout(20) { pipe.read })
 rescue Timeout::Error
   Process.kill("KILL", pipe.pid)
   abort "the web view did not finish"
 end
 pipe.close
 abort "the window failed" unless $?.success?
-expected = { "set" => nil, "first" => "sid=s", "script_cookies" => "", "jar" => { "sid" => true, "srv" => true },
+expected = { "set" => nil, "first" => "sid=s", "size" => [480, 240], "script_cookies" => "", "jar" => { "sid" => true, "srv" => true },
              "message" => { "a" => [1, nil] }, "path" => "/next", "deleted" => true, "second" => "srv=1", "html" => "한글",
              "cleared" => true, "empty" => 0,
              "still_loading" => false, "closed" => [nil, false], "deep_message" => 1, "deep_result" => "error: the result is not a JSON value" }
