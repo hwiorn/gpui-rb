@@ -1,0 +1,65 @@
+name: Windows verify
+'on':
+  push:
+    branches: [windows-gems]
+permissions: { contents: read, actions: read }
+jobs:
+  verify:
+    runs-on: ${{ matrix.target.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        ruby: ['3.2', '3.3', '3.4', '4.0', '4.1']
+        target:
+          - { os: windows-2025, platform: x64-mingw-ucrt }
+          - { os: windows-11-arm, platform: aarch64-mingw-ucrt }
+        exclude:
+          - { ruby: '3.2', target: { platform: aarch64-mingw-ucrt } }
+          - { ruby: '3.3', target: { platform: aarch64-mingw-ucrt } }
+    defaults:
+      run: { shell: bash }
+    env:
+      PLATFORM: ${{ matrix.target.platform }}
+      ABI: ${{ matrix.ruby }}
+    steps:
+      # The gems were built from this commit.
+      - uses: actions/checkout@v6
+        with: { persist-credentials: false, ref: bbe892fb038b2c94b9d10a1990ce1e9b0ed07532 }
+      - uses: ruby/setup-ruby@v1
+        with: { ruby-version: '${{ matrix.ruby }}', rubygems: latest }
+      - run: ruby script/native.rb check-host "$PLATFORM" "$ABI"
+      - uses: actions/download-artifact@v5
+        with:
+          name: gem-${{ matrix.target.platform }}
+          path: pkg
+          run-id: 53315251099
+          github-token: ${{ github.token }}
+      - run: ruby -r ./script/candidates -e 'Candidates.checksum("pkg", File.basename(Dir["pkg/*.gem"].fetch(0)))'
+      - run: gem install json 'rexml:~>3.4' 'steep:~>1.10' --no-document
+      - run: ruby script/verify_native.rb pkg/*-"$PLATFORM".gem --full
+  files:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    strategy: { fail-fast: false, matrix: { os: [windows-2025, windows-11-arm] } }
+    defaults:
+      run: { shell: bash }
+    steps:
+      - uses: actions/checkout@v6
+        with: { persist-credentials: false }
+      - uses: ruby/setup-ruby@v1
+        with: { ruby-version: '4.0' }
+      - run: gem install minitest --no-document && ruby -Ilib test/json_store_test.rb && ruby -Ilib test/document_test.rb
+      - name: Long name
+        run: ruby -Ilib -rgpui -rtmpdir -e 'Dir.mktmpdir { |d| f = File.join(d, "n" * 180 + ".json"); s = GPUI::JsonStore.new(f, format: "t"); 2.times { |i| s.write({ "i" => i }) }; p GPUI::JsonStore.new(f, format: "t").read, Dir.children(d).size }'
+  assemble:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with: { persist-credentials: false, ref: bbe892fb038b2c94b9d10a1990ce1e9b0ed07532 }
+      - uses: ruby/setup-ruby@v1
+        with: { ruby-version: '4.0', rubygems: latest }
+      - uses: actions/download-artifact@v5
+        with: { pattern: 'gem-*', path: artifacts, run-id: 53315251099, github-token: '${{ github.token }}' }
+      - run: ruby script/candidates.rb && ls -l dist && cat dist/SHA256SUMS
