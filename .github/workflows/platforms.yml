@@ -55,3 +55,4 @@ jobs:
           ruby script/native.rb compile
       - run: gem install json 'rexml:~>3.4' minitest --no-document
       - run: ruby -Ilib -r./native/${{ matrix.platform }}/4.0/gpui_native.so test/native_demos.rb
+      - run: ruby -Ilib test/json_store_test.rb && ruby -Ilib test/document_test.rb

@@ -75,6 +75,7 @@ class SurfaceWorkflowTest < Minitest::Test
                    "aarch64-mingw-ucrt" => %w[windows-11-arm aarch64-pc-windows-gnullvm] },
                  windows.dig("strategy", "matrix", "include").to_h { |row| [row["platform"], row.values_at("os", "rust")] })
     assert_match(/check-host \$\{\{ matrix\.platform \}\}.*native\.rb compile.*test\/native_demos\.rb/m, runs(windows))
+    %w[json_store document].each { |name| assert_includes runs(windows), "test/#{name}_test.rb" }
     assert_includes runs(windows), "ucrt64/include", "the runner's LLVM does not know the headers of RubyInstaller"
   end
 

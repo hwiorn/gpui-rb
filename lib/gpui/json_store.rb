@@ -56,6 +56,7 @@ module GPUI
         tmp.flush
         tmp.fsync
         next_revision = revision(tmp.stat, bytes)
+        tmp.close
         if @revision
           replace(tmp.path)
         else
@@ -75,17 +76,39 @@ module GPUI
     end
 
     def replace(source)
-      locked(File::LOCK_EX) do |file|
-        stat = file.stat
-        if stat.size > @max_bytes || @revision != revision(stat, load_bytes(file))
-          raise Conflict, "file changed since last read or write"
-        end
+      one_writer do
+        locked(File::LOCK_EX) do |file|
+          stat = file.stat
+          if stat.size > @max_bytes || @revision != revision(stat, load_bytes(file))
+            raise Conflict, "file changed since last read or write"
+          end
 
-        verify_path(file.stat)
-        File.rename(source, path)
+          verify_path(file.stat)
+          File.rename(source, path) unless RegularFile::WINDOWS
+        end
+        File.rename(source, path) if RegularFile::WINDOWS
       end
     rescue Errno::ENOENT, Errno::ELOOP
       raise Conflict, "file removed or replaced"
+    rescue Errno::EACCES
+      raise unless RegularFile::WINDOWS
+
+      raise Conflict, "file is busy"
+    end
+
+    # Windows replaces only files that nobody has open, so the lock on the file itself ends
+    # just before. Keep other stores out with a lock beside it.
+    def one_writer
+      return yield unless RegularFile::WINDOWS
+
+      require "digest/sha2"
+      require "tmpdir"
+      name = "gpui-#{Digest::SHA256.hexdigest(path.downcase)}.lock"
+      File.open(File.join(Dir.tmpdir, name), File::RDWR | File::CREAT, 0o600) do |lock|
+        raise Conflict, "file is busy" unless lock.flock(File::LOCK_EX | File::LOCK_NB)
+
+        yield
+      end
     end
 
     def revision(stat, bytes)
@@ -101,14 +124,7 @@ module GPUI
     end
 
     def locked(mode)
-      initial = File.lstat(path)
-      raise Conflict, "expected a regular file" unless initial.file?
-      unless File.const_defined?(:NOFOLLOW) && File.const_defined?(:NONBLOCK)
-        raise IOError, "safe file access unavailable"
-      end
-
-      File.open(path, File::RDONLY | File::NOFOLLOW | File::NONBLOCK) do |file|
-        raise Conflict, "not a regular file" unless file.stat.file?
+      RegularFile.open(path, Conflict.new("expected a regular file")) do |file|
         raise Conflict, "file is busy" unless file.flock(mode | File::LOCK_NB)
 
         # A previous writer may have replaced the inode before the lock.

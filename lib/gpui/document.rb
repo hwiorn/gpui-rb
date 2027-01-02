@@ -10,15 +10,9 @@ module GPUI
 
     def self.import(path:)
       raise TypeError, "expected a String path" unless path.is_a?(String)
-      raise ArgumentError, "expected a regular file" unless File.lstat(path).file?
-      unless File.const_defined?(:NOFOLLOW) && File.const_defined?(:NONBLOCK)
-        raise IOError, "safe file import unavailable"
-      end
 
-      data = File.open(path, File::RDONLY | File::NOFOLLOW | File::NONBLOCK) do |file|
-        stat = file.stat
-        raise ArgumentError, "expected a regular file" unless stat.file?
-        raise ArgumentError, "text exceeds 1 MiB" if stat.size > MAX_FILE_BYTES
+      data = RegularFile.open(path, ArgumentError.new("expected a regular file")) do |file|
+        raise ArgumentError, "text exceeds 1 MiB" if file.stat.size > MAX_FILE_BYTES
 
         file.binmode.read(MAX_FILE_BYTES + 1) || +""
       end
