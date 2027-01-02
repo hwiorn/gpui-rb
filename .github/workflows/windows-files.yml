@@ -20,4 +20,4 @@ jobs:
       - run: gem install minitest --no-document
       - run: ruby -Ilib test/json_store_test.rb && ruby -Ilib test/document_test.rb
       - name: The new test fails with the reviewed code
-        run: git fetch -q --depth 1 origin bbe892f9 2>/dev/null; cp .github/old_store.rb lib/gpui/json_store.rb; ruby -Ilib test/json_store_test.rb && exit 1 || echo "RED confirmed"
+        run: cp .github/old_store.rb lib/gpui/json_store.rb; ruby -Ilib test/json_store_test.rb && exit 1 || echo "RED confirmed"
