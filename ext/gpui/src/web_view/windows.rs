@@ -28,7 +28,7 @@ use windows::{
     Win32::{
         Foundation::{HWND, RECT},
         UI::{
-            Input::KeyboardAndMouse::{GetFocus, SetFocus},
+            Input::KeyboardAndMouse::{GetActiveWindow, GetFocus, SetFocus},
             Shell::SHCreateMemStream,
             WindowsAndMessaging::{
                 CreateWindowExW, DestroyWindow, IsChild, SW_HIDE, SWP_NOACTIVATE, SWP_NOZORDER,
@@ -1120,6 +1120,14 @@ impl Core {
         let core = self.clone();
         self.app
             .spawn(async move |cx| {
+                // The user can have moved on before this runs.
+                let here = match &*core.state.borrow() {
+                    State::Open(live) => live.has_keyboard(),
+                    _ => false,
+                };
+                if !here {
+                    return;
+                }
                 // A closed window has no focus to keep.
                 let _ = core.window.update(cx, |_, window, cx| {
                     window.focus(&core.focus, cx);
@@ -1148,7 +1156,13 @@ impl Core {
 
     /// A page that goes away would take the keyboard of the window with it.
     fn give_up_keyboard(&self, live: &Live) {
-        if live.has_keyboard() {
+        // A browser that ended took its window along, and the keyboard is nowhere.
+        // SAFETY: Both calls only read.
+        let lost = unsafe {
+            let focus = GetFocus();
+            GetActiveWindow() == self.parent && (focus.is_invalid() || focus == live.frame)
+        };
+        if lost || live.has_keyboard() {
             self.return_keyboard();
         }
     }

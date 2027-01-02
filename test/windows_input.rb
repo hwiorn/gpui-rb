@@ -43,6 +43,12 @@ module WindowsInput
     point[0, 8].unpack("l2")
   end
 
+  # End the browser of this program's web views, as a crash would.
+  def end_browsers
+    find = "(Get-CimInstance Win32_Process -Filter \"ParentProcessId=#{$$} and Name='msedgewebview2.exe'\").ProcessId"
+    IO.popen(["powershell", "-NoProfile", "-Command", find], &:read).split.each { |id| Process.kill("KILL", id.to_i) }
+  end
+
   def call(command, *words)
     delay = words.index("--delay") ? words.slice!(words.index("--delay"), 2).last / 1000.0 : 0.02
     times = words.index("--repeat") ? words.slice!(words.index("--repeat"), 2).last : 1

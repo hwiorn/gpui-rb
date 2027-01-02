@@ -33,6 +33,7 @@ asked = []
 answers = { "confirm" => nil }
 web = nil
 steps = []
+started = false
 advance = lambda do
   pause, step = steps.shift
   step&.call
@@ -65,7 +66,7 @@ end
 move = ->(x, y) { tool.call("mousemove", origin[0] + x, origin[1] + y) }
 click = ->(x, y) { move.call(x, y); tool.call("click", 1) }
 read = ->(name, script) { web.evaluate(script) { |value, error| results[name] = error || value } }
-web = GPUI::WebView.new(on_navigate: ->(url) { asked << url; false }, on_load: -> { GPUI.tasks.after(0.5) { advance.call } })
+web = GPUI::WebView.new(on_navigate: ->(url) { asked << url; false }, on_load: -> { GPUI.tasks.after(0.5) { advance.call } unless started; started = true })
 tries_left = 20
 accept = lambda do
   next click.call(210, 133) unless WINDOWS
@@ -109,7 +110,11 @@ steps = [
     [0.4, -> { click.call(100, 40) }],
     [0.4, -> { shown.value = false; web.close }],
     [0.4, -> { typed.clear; tool.call("key", "b") }],
-    [0, -> { results["closed"] = typed.join }]
+    [1.5, -> { results["closed"] = typed.join; shown.value = true }],
+    [0.4, -> { locate.call; click.call(100, 40) }],
+    [1.5, -> { WindowsInput.end_browsers }],
+    [0.4, -> { typed.clear; tool.call("key", "c") }],
+    [0, -> { results["ended"] = typed.join }]
   ] : []),
   [0, -> { system(*(ENV["GPUI_SHOT_TOOL"] || "import -window root").split, ENV["GPUI_SHOT"]) if ENV["GPUI_SHOT"]; GPUI.desktop.close }]
 ]
@@ -122,7 +127,7 @@ end
 text = "Hi 1!\na"
 expected = { "typed" => text, "menu_key" => "two", "menu_pointer" => "three", "clicks" => "click true click true double",
              "scrolled" => true }
-expected.update("hidden" => "a", "closed" => "b") if WINDOWS
+expected.update("hidden" => "a", "closed" => "b", "ended" => "c") if WINDOWS
 puts JSON.pretty_generate(results.merge(answers, "asked" => asked)) if ENV["GPUI_GUI_TRACE"]
 expected.each { |name, value| abort "#{name}: #{results[name].inspect} instead of #{value.inspect}" unless results[name] == value }
 abort "keys: #{results["keys"]}" unless %w[H/KeyH/s i/KeyI 1/Digit1 !/Digit1/s Enter/Enter Backspace/Backspace ArrowLeft/ArrowLeft F5/F5 Tab/Tab].all? { |key| results["keys"].split.include?(key) }

@@ -10,6 +10,7 @@ require "gpui"
 require "json"
 require "socket"
 require "timeout"
+require_relative "windows_input" if RUBY_PLATFORM.include?("mingw")
 
 abort "macOS, Linux or Windows only" unless RUBY_PLATFORM.match?(/darwin|linux|mingw/)
 
@@ -87,8 +88,7 @@ if ARGV.first
     lambda {
       next advance.call unless RUBY_PLATFORM.include?("mingw")
 
-      find = "(Get-CimInstance Win32_Process -Filter \"ParentProcessId=#{$$} and Name='msedgewebview2.exe'\").ProcessId"
-      IO.popen(["powershell", "-NoProfile", "-Command", find], &:read).split.each { |id| Process.kill("KILL", id.to_i) }
+      WindowsInput.end_browsers
       GPUI.tasks.after(3) { seen["ended"] = [web.error, web.loading?]; web.load("#{base}/") }
     },
     -> { RUBY_PLATFORM.include?("mingw") ? web.evaluate("location.pathname", &keep.("after_end")) : advance.call },
