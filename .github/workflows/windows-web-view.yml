@@ -1,0 +1,49 @@
+name: Windows web view
+'on':
+  push:
+    branches: [windows-web-view]
+permissions:
+  contents: read
+concurrency:
+  group: windows-web-view
+  cancel-in-progress: true
+env:
+  CARGO_INCREMENTAL: '0'
+jobs:
+  windows:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-2025, platform: x64-mingw-ucrt, rust: x86_64-pc-windows-gnu }
+          - { os: windows-11-arm, platform: aarch64-mingw-ucrt, rust: aarch64-pc-windows-gnullvm }
+    defaults:
+      run: { shell: bash }
+    steps:
+      - uses: actions/checkout@v6
+        with: { persist-credentials: false }
+      - uses: ruby/setup-ruby@v1
+        with: { ruby-version: '4.0', rubygems: latest }
+      - run: rustup default stable-${{ matrix.rust }}
+      - run: ruby script/native.rb check-host ${{ matrix.platform }} 4.0
+      - run: ruby script/native.rb compile
+      - run: gem install json 'rexml:~>3.4' minitest fiddle --no-document
+      - run: ruby -Ilib -r./native/${{ matrix.platform }}/4.0/gpui_native.so test/native_demos.rb
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'native-${{ matrix.platform }}', path: native, if-no-files-found: ignore }
+      - name: Window test
+        if: always()
+        run: |
+          export GPUI_GUI_TESTS=1 GPUI_GUI_TRACE=1 RUST_BACKTRACE=1 GPUI_NATIVE="$(cygpath -m "$PWD/native/${{ matrix.platform }}/4.0/gpui_native.so")"
+          ruby -Ilib test/web_view_gui.rb
+      - name: Input test
+        if: always()
+        run: |
+          export GPUI_GUI_TESTS=1 GPUI_GUI_TRACE=1 RUST_BACKTRACE=1 GPUI_NATIVE="$(cygpath -m "$PWD/native/${{ matrix.platform }}/4.0/gpui_native.so")"
+          ruby -Ilib test/web_view_input.rb
+      - name: Profiles left on disk
+        if: always()
+        run: ls -la "$LOCALAPPDATA/gpui-rb/web/EBWebView" | head -60 || true

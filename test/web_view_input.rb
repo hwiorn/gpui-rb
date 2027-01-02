@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
-# Drives a page with a real pointer and keyboard on X11. Needs xdotool and a display that
-# nobody else uses, for example: xvfb-run ruby -Ilib test/web_view_input.rb
+# Drives a page with a real pointer and keyboard on X11 or Windows, so nobody else can use
+# the display meanwhile. X11 needs xdotool, for example: xvfb-run ruby -Ilib test/web_view_input.rb
 unless ENV["GPUI_GUI_TESTS"] == "1"
   warn "Skipped: visible window tests require GPUI_GUI_TESTS=1"
   exit 0
@@ -10,7 +10,9 @@ end
 require "gpui"
 require "json"
 
-abort "X11 only" unless RUBY_PLATFORM.include?("linux") && !ENV["DISPLAY"].to_s.empty?
+WINDOWS = RUBY_PLATFORM.include?("mingw")
+abort "X11 or Windows only" unless WINDOWS || (RUBY_PLATFORM.include?("linux") && !ENV["DISPLAY"].to_s.empty?)
+require_relative "windows_input" if WINDOWS
 require ENV.fetch("GPUI_NATIVE") { abort "set GPUI_NATIVE to the built extension" }
 
 PAGE = <<~HTML
@@ -35,14 +37,19 @@ advance = lambda do
   GPUI.tasks.after(pause) { advance.call } if steps.any?
 end
 origin = nil
-tool = ->(*words) { system("xdotool", *words.map(&:to_s), exception: true) }
+tool = ->(*words) { WINDOWS ? WindowsInput.call(*words) : system("xdotool", *words.map(&:to_s), exception: true) }
+locate = lambda do
+  next origin = WindowsInput.origin("Input").then { |x, y| [x, y + 30] } if WINDOWS
+
+  GPUI.desktop.window_info { |info| origin = [info.x, info.y + 30] }
+end
 move = ->(x, y) { tool.call("mousemove", origin[0] + x, origin[1] + y) }
 click = ->(x, y) { move.call(x, y); tool.call("click", 1) }
 read = ->(name, script) { web.evaluate(script) { |value, error| results[name] = error || value } }
 web = GPUI::WebView.new(on_navigate: ->(url) { asked << url; false }, on_load: -> { GPUI.tasks.after(0.5) { advance.call } })
 # Each step is followed by a pause for the page to react.
 steps = [
-  [0.4, -> { GPUI.desktop.window_info { |info| origin = [info.x, info.y + 30] } }],
+  [0.4, -> { locate.call }],
   [0.4, -> { click.call(100, 40) }],
   [0.4, -> { tool.call("type", "Hi 1!") }],
   [0.4, -> { tool.call("key", "Return", "a", "b", "BackSpace", "Left", "F5", "Tab") }],
@@ -54,7 +61,7 @@ steps = [
   [0.4, -> { click.call(60, 105) }],
   [0.4, -> { tool.call("key", "Down", "Return") }],
   [0.4, -> { read.call("menu_key", "s.value"); click.call(60, 105) }],
-  [0.4, -> { click.call(60, 190) }],
+  [0.4, -> { click.call(60, WINDOWS ? 172 : 190) }],
   [0.4, -> { read.call("menu_pointer", "s.value"); web.evaluate("log = []; 1") }],
   [0.4, -> { move.call(200, 105); tool.call("click", "--repeat", 2, "--delay", 60, 1) }],
   [0.4, -> { read.call("clicks", "log.join(' ')"); click.call(20, 148) }],
@@ -62,8 +69,8 @@ steps = [
   [0.8, -> { read.call("selection", "String(getSelection()).trim()"); move.call(200, 200); tool.call("click", "--repeat", 3, 5) }],
   [0.4, -> { read.call("scrolled", "scrollY > 50") }],
   [0.8, -> { web.evaluate("scrollTo(0, 0); 1"); web.evaluate("confirm('Sure?')") { |value, _| answers["confirm"] = value } }],
-  [0.8, -> { click.call(210, 133) }],
-  [0, -> { system("import", "-window", "root", ENV["GPUI_SHOT"]) if ENV["GPUI_SHOT"]; GPUI.desktop.close }]
+  [0.8, -> { WINDOWS ? tool.call("key", "Return") : click.call(210, 133) }],
+  [0, -> { system(*(ENV["GPUI_SHOT_TOOL"] || "import -window root").split, ENV["GPUI_SHOT"]) if ENV["GPUI_SHOT"]; GPUI.desktop.close }]
 ]
 GPUI.run(title: "Input", size: [420, 300], on_open: -> { web.load_html(PAGE, base_url: "http://localhost/") }) do |ui|
   ui.text("Title", style: GPUI.style(height: 30))

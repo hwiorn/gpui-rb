@@ -1,7 +1,7 @@
 // Other systems only check what they would show.
 #![cfg_attr(
     not(all(
-        any(target_os = "macos", target_os = "linux"),
+        any(target_os = "macos", target_os = "linux", target_os = "windows"),
         feature = "host-windows"
     )),
     allow(dead_code)
@@ -31,6 +31,7 @@ pub(super) struct Source {
     content: Content,
 }
 
+#[derive(Clone)]
 enum Content {
     Url(String),
     Html {
@@ -233,19 +234,23 @@ mod depth;
 mod linux;
 #[cfg(all(target_os = "macos", feature = "host-windows"))]
 mod mac;
+#[cfg(all(target_os = "windows", feature = "host-windows"))]
+mod windows;
+#[cfg(all(target_os = "windows", feature = "host-windows"))]
+use self::windows as native;
 #[cfg(all(target_os = "linux", feature = "host-windows"))]
 use linux as native;
 #[cfg(all(target_os = "macos", feature = "host-windows"))]
 use mac as native;
 
 #[cfg(not(all(
-    any(target_os = "macos", target_os = "linux"),
+    any(target_os = "macos", target_os = "linux", target_os = "windows"),
     feature = "host-windows"
 )))]
 mod native {
     use super::*;
 
-    const MISSING: &str = "web views need macOS or Linux";
+    const MISSING: &str = "web views need macOS, Linux or Windows";
 
     pub fn start(_: WindowGroup, _: &mut App) {}
     pub fn forget(_: u64, _: &mut App) {}

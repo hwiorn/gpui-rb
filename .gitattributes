@@ -1,0 +1,2 @@
+# License texts are checked by digest, and the packaged files must not depend on the host.
+* text=auto eol=lf
