@@ -43,6 +43,10 @@ jobs:
         if: always()
         timeout-minutes: 2
         run: WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--disable-auto-reload bash .github/probe/run.sh retry-off 40 .github/probe/retry.rb
+      - name: Window
+        if: always()
+        timeout-minutes: 2
+        run: GPUI_GUI_TESTS=1 GPUI_GUI_TRACE=1 bash .github/probe/run.sh window 40 test/web_view_gui.rb
       - name: Input
         if: always()
         timeout-minutes: 2
