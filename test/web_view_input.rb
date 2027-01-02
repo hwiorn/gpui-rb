@@ -37,9 +37,19 @@ advance = lambda do
   GPUI.tasks.after(pause) { advance.call } if steps.any?
 end
 origin = nil
+click = nil
 tool = ->(*words) { WINDOWS ? WindowsInput.call(*words) : system("xdotool", *words.map(&:to_s), exception: true) }
+tries = 0
 locate = lambda do
-  next origin = WindowsInput.origin("Input").then { |x, y| [x, y + 30] } if WINDOWS
+  if WINDOWS
+    origin = WindowsInput.origin("Input").then { |x, y| [x, y + 30] }
+    next if WindowsInput.front?("Input")
+    raise "another window keeps the keyboard" if (tries += 1) > 20
+
+    # A click on the title bar brings the window forward once this step has returned.
+    click.call(100, -45)
+    next steps.unshift([0.5, -> { locate.call }])
+  end
 
   GPUI.desktop.window_info { |info| origin = [info.x, info.y + 30] }
 end
@@ -60,7 +70,7 @@ steps = [
   [0.4, -> { read.call("pasted", "t.value") }],
   [0.4, -> { click.call(60, 105) }],
   [0.4, -> { tool.call("key", "Down", "Return") }],
-  [0.4, -> { read.call("menu_key", "s.value"); click.call(60, 105) }],
+  [0.8, -> { read.call("menu_key", "s.value"); click.call(60, 105) }],
   [0.4, -> { click.call(60, 190) }],
   [0.4, -> { read.call("menu_pointer", "s.value"); web.evaluate("log = []; 1") }],
   [0.4, -> { move.call(200, 105); tool.call("click", "--repeat", 2, "--delay", 60, 1) }],

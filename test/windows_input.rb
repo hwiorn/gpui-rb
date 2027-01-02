@@ -14,6 +14,7 @@ module WindowsInput
     extern "void* FindWindowW(void*, void*)"
     extern "int ClientToScreen(void*, void*)"
     extern "int SetForegroundWindow(void*)"
+    extern "void* GetForegroundWindow()"
     extern "unsigned int MapVirtualKeyW(unsigned int, unsigned int)"
   end
 
@@ -23,6 +24,11 @@ module WindowsInput
   EXTENDED = [0x23, 0x25, 0x28].freeze
 
   module_function
+
+  # Whether the window gets the keys. Windows can refuse to bring one forward.
+  def front?(title)
+    User.GetForegroundWindow == User.FindWindowW(nil, "#{title}\0".encode("UTF-16LE"))
+  end
 
   # The place of the page content on the screen.
   def origin(title)
